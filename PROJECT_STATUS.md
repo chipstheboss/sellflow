@@ -1,5 +1,15 @@
 # État du projet
 
+## 2 décembre 2026 — Authentification et accès
+
+- NextAuth v4 avec Google, compte lié à l’identité Google vérifiée, sessions PostgreSQL et déconnexion avec révocation. Le secret local NextAuth et le mot de passe du rôle d’identité ont été générés dans `.env`.
+- Première entreprise créée atomiquement avec son adhésion commerçante. Invitation e-mail avec empreinte, expiration de 72 heures et acceptation liée à l’adresse vérifiée du destinataire.
+- Contrôles serveur sur les pages privées et les API métier. Le rôle PostgreSQL `sellflow_auth` est distinct du rôle locataire. La migration des accès a été appliquée. L’administrateur gère le registre et les suspensions. Les routes de commandes restreignent les agents à leurs dossiers affectés.
+- ESLint, TypeScript, la compilation Compose et quatre tests Vitest passent. Les quatre tests Playwright passent, dont les redirections par rôle, l’accès anonyme et inter-entreprises, les commandes affectées, l’invitation Mailpit, la suspension et la révocation de session. Les fixtures PostgreSQL ont été supprimées après recette.
+- Le test de l’adaptateur avec le rôle PostgreSQL restreint confirme la création d’identité, l’association Google, la création, la prolongation et la suppression d’une session, ainsi que le refus de lire les commandes ou de modifier le marqueur administrateur. La connexion Google réelle reste à essayer après configuration des identifiants OAuth.
+
+[Configuration Google OAuth et recette](docs/authentification.md)
+
 ## 2 décembre 2026 — Modèle PostgreSQL et migrations
 
 - 23 modèles Prisma pour F1 à F10, dont trois dimensions d’état indépendantes, montants MAD en `Decimal(14,2)` et intentions durables dans `BackgroundJob`.
