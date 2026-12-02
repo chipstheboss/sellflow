@@ -33,6 +33,24 @@ button:disabled { opacity: .65; cursor: not-allowed; }
 .secondary-button { color: #e6f2f1; border: 1px solid #52677c; background: #122032; }
 .space-list { display: grid; gap: .65rem; }
 .space-list li { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; padding: .75rem; border: 1px solid #25374a; border-radius: .65rem; }
+.management-section { display: grid; gap: 1rem; padding: clamp(1rem, 3vw, 1.6rem); border: 1px solid #25374a; border-radius: .9rem; background: #101b29; }
+.management-form { width: 100%; }
+.management-grid { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.management-form label, .management-team form label { display: grid; gap: .35rem; min-width: 0; }
+.management-form textarea { padding: .65rem .8rem; border: 1px solid #52677c; border-radius: .55rem; background: #122032; resize: vertical; }
+.management-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.management-between { justify-content: space-between; }
+.management-actions img { border: 1px solid #52677c; border-radius: .55rem; object-fit: contain; }
+.management-box { border: 1px solid #52677c; border-radius: .65rem; padding: .75rem; min-width: 0; }
+fieldset.management-box { display: grid; gap: .65rem; }
+.management-box summary { cursor: pointer; font-weight: 600; }
+.management-box[open] .management-form { margin-top: .8rem; }
+.management-check { display: flex !important; gap: .45rem; align-items: center; }
+.management-template-group { display: grid; gap: .55rem; }
+.management-success, .management-error { overflow-wrap: anywhere; }
+.management-success { color: #a8f1cf; }
+.management-error { color: #ffb8b7; }
+.management-team li p, .space-list li p { overflow-wrap: anywhere; }
 :focus-visible { outline: 2px solid #a8f1cf; outline-offset: .2rem; }
 @media (max-width: 720px) {
   .auth-layout { grid-template-columns: 1fr; }

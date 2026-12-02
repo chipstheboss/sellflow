@@ -8,7 +8,10 @@ import { orderList } from "@/services/order-access";
 export async function CompanyWorkspace({ companyId, role }: { companyId: string; role: MembershipRole }) {
   const { company, orders } = await privatePage(rolePath(companyId, role), (actor) => orderList(actor, companyId, [role]));
   return <PrivateFrame title={company.name}>
-    <Link href="/espaces">Changer d’espace</Link>
+    <nav className="management-actions" aria-label="Espace de travail">
+      <Link href="/espaces">Changer d’espace</Link>
+      {role === "MERCHANT" && <Link href={`${rolePath(companyId, role)}/gestion`}>Gérer l’entreprise</Link>}
+    </nav>
     <section className="workspace-section">
       <h2>{role === "AGENT" ? "Mes commandes affectées" : "Commandes"}</h2>
       {orders.length === 0 ? <p>Aucune commande à afficher.</p> : <ul className="space-list">

@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { randomBytes, randomUUID } from "node:crypto";
+import assert from "node:assert/strict";
 
 const db = new PrismaClient();
 
@@ -63,6 +64,8 @@ async function cleanup(run: string) {
       where: { userId: { in: users.map((user) => user.id) } }, select: { companyId: true },
     });
     await tx.invitation.deleteMany({ where: { companyId: { in: testCompanies } } });
+    await tx.messageTemplate.deleteMany({ where: { companyId: { in: testCompanies } } });
+    await tx.carrier.deleteMany({ where: { companyId: { in: testCompanies } } });
     await tx.order.deleteMany({ where: { companyId: { in: testCompanies } } });
     await tx.customer.deleteMany({ where: { companyId: { in: testCompanies } } });
     await tx.store.deleteMany({ where: { companyId: { in: testCompanies } } });
@@ -72,8 +75,24 @@ async function cleanup(run: string) {
   });
 }
 
+async function verifyDisabledStore(run: string) {
+  if (!/^auth-test-[a-f\d-]{36}$/.test(run)) throw new Error("Invalid fixture ID");
+  const companyId = `${run}-company`;
+  const storeId = `${run}-store`;
+  assert.equal((await db.store.findUniqueOrThrow({ where: { id: storeId } })).active, false);
+  assert.equal(await db.order.count({ where: { companyId, storeId } }), 2);
+  await assert.rejects(db.$transaction(async (tx) => {
+    await tx.order.create({ data: {
+      companyId, storeId, customerId: `${run}-customer`, reference: "TEST-DISABLED",
+      shippingAddress: "Adresse de test", shippingCity: "Rabat", codAmount: "25.00",
+    } });
+    throw new Error("Unexpected order creation for a disabled store");
+  }), /A new order requires an active store/);
+  console.log("Disabled store retains its two orders and rejects new orders.");
+}
+
 const action = process.argv[2];
-(action ? cleanup(action) : setup()).catch((error: unknown) => {
+(action ? (process.argv[3] === "verify-store" ? verifyDisabledStore(action) : cleanup(action)) : setup()).catch((error: unknown) => {
   console.error(error);
   process.exitCode = 1;
 }).finally(() => db.$disconnect());

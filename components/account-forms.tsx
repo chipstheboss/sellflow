@@ -3,17 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-
-async function submitJson(url: string, input: object, method = "POST") {
-  const response = await fetch(url, {
-    method,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-  const data = await response.json() as { path?: string; error?: string; link?: string };
-  if (!response.ok) throw new Error(data.error ?? "Une erreur est survenue.");
-  return data;
-}
+import { submitJson } from "@/lib/client/json";
 
 export function CompanyForm() {
   const router = useRouter();
@@ -25,7 +15,7 @@ export function CompanyForm() {
     setBusy(true);
     setError("");
     try {
-      const data = await submitJson("/api/companies", { name });
+      const data = await submitJson<{ path?: string }>("/api/companies", { name });
       router.replace(data.path ?? "/accueil");
     } catch (error) {
       setError(error instanceof Error ? error.message : "Une erreur est survenue.");
@@ -44,6 +34,7 @@ export function CompanyForm() {
 }
 
 export function InvitationForm({ companyId }: { companyId: string }) {
+  const router = useRouter();
   const [message, setMessage] = useState("");
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
@@ -54,9 +45,10 @@ export function InvitationForm({ companyId }: { companyId: string }) {
     setMessage("");
     setLink("");
     try {
-      const data = await submitJson(`/api/companies/${encodeURIComponent(companyId)}/invitations`, { email, role });
+      const data = await submitJson<{ link?: string }>(`/api/companies/${encodeURIComponent(companyId)}/invitations`, { email, role });
       setLink(data.link ?? "");
       setMessage(data.link ? "Envoi non confirmé. Partagez ce lien avec le destinataire." : "Invitation envoyée.");
+      router.refresh();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Une erreur est survenue.");
     } finally {
@@ -93,7 +85,7 @@ export function AcceptInvitation({ email }: { email: string | null }) {
     setBusy(true);
     setMessage("");
     try {
-      const data = await submitJson("/api/invitations/accept", { token });
+      const data = await submitJson<{ path?: string }>("/api/invitations/accept", { token });
       sessionStorage.removeItem("sellflow-invitation");
       router.replace(data.path ?? "/accueil");
     } catch (error) {
