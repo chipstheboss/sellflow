@@ -66,7 +66,7 @@ export function createOrder(actor: Actor, companyId: string, body: Record<string
   }));
 }
 
-async function lockOrder(tx: Prisma.TransactionClient, companyId: string, orderId: string) {
+export async function lockOrder(tx: Prisma.TransactionClient, companyId: string, orderId: string) {
   const rows = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM public."Order" WHERE "companyId" = ${companyId} AND id = ${orderId} FOR UPDATE`;
   if (!rows.length) throw new AccessError(404, "Commande inaccessible.");

@@ -66,6 +66,7 @@ services:
       DATABASE_URL: "postgresql://${POSTGRES_USER:?Set POSTGRES_USER}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB}?schema=public"
       SELLFLOW_APP_PASSWORD: "${SELLFLOW_APP_PASSWORD:-sellflow_app_local}"
       SELLFLOW_AUTH_PASSWORD: "${SELLFLOW_AUTH_PASSWORD:-sellflow_auth_local}"
+      SELLFLOW_DISPATCH_PASSWORD: "${SELLFLOW_DISPATCH_PASSWORD:-sellflow_dispatch_local}"
     depends_on:
       postgres:
         condition: service_healthy
@@ -78,6 +79,9 @@ services:
       <<: *app-environment
       AUTH_DATABASE_URL: "postgresql://sellflow_auth:${SELLFLOW_AUTH_PASSWORD:-sellflow_auth_local}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB}?schema=public&connect_timeout=3&pool_timeout=3"
       NEXTAUTH_URL: "${NEXTAUTH_URL:-http://localhost:3000}"
+      SMS_SIMULATOR_URL: "http://worker:3100"
+      SMS_SIMULATOR_KEY: "${SMS_SIMULATOR_KEY:-sellflow-local-sms-preview}"
+      CONFIRMATION_TRUST_PROXY: "${CONFIRMATION_TRUST_PROXY:-false}"
       NEXTAUTH_SECRET: "${NEXTAUTH_SECRET:-}"
       GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
       GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:-}"
@@ -96,7 +100,11 @@ services:
       context: .
       dockerfile: worker/Dockerfile
     init: true
-    environment: *app-environment
+    environment:
+      <<: *app-environment
+      DISPATCH_DATABASE_URL: "postgresql://sellflow_dispatcher:${SELLFLOW_DISPATCH_PASSWORD:-sellflow_dispatch_local}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB}?schema=public"
+      PUBLIC_BASE_URL: "${NEXTAUTH_URL:-http://localhost:3000}"
+      SMS_SIMULATOR_KEY: "${SMS_SIMULATOR_KEY:-sellflow-local-sms-preview}"
     depends_on: *app-dependencies
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3100/health').then(r => { if (!r.ok) process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"]

@@ -56,6 +56,21 @@ fieldset.management-box { display: grid; gap: .65rem; }
 .order-actions { width: 100%; align-items: end; }
 .order-actions label { display: grid; gap: .3rem; }
 .management-section p { overflow-wrap: anywhere; }
+.simulation-preview { width: 100%; padding: .75rem; border-radius: .65rem; background: #17283a; overflow-wrap: anywhere; }
+.simulation-preview p { white-space: pre-wrap; }
+.confirmation-page { min-height: 100svh; width: min(100%, 35rem); margin: auto; padding: 1.25rem; display: flex; flex-direction: column; gap: 1.5rem; justify-content: center; }
+.confirmation-card { display: grid; gap: 1rem; padding: clamp(1.25rem, 5vw, 2rem); border: 1px solid #25374a; background: #101b29; border-radius: 1.15rem; overflow-wrap: anywhere; }
+.confirmation-card h1 { font-size: clamp(1.65rem, 6vw, 2.5rem); font-weight: 700; line-height: 1.14; letter-spacing: -.035em; }
+.confirmation-card h2 { font-size: 1.05rem; font-weight: 650; }
+.confirmation-summary, .confirmation-items { display: grid; gap: .45rem; }
+.confirmation-summary > div, .confirmation-items li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .4rem .75rem; padding: .45rem 0; border-bottom: 1px solid #25374a; }
+.confirmation-summary dt { color: #bac9d9; }
+.confirmation-summary dd { font-weight: 650; }
+.confirmation-actions { display: grid; gap: .55rem; }
+.confirmation-actions button { width: 100%; justify-content: center; min-height: 44px; text-align: center; }
+@media (min-width: 510px) {
+  .confirmation-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 :focus-visible { outline: 2px solid #a8f1cf; outline-offset: .2rem; }
 @media (max-width: 720px) {
   .auth-layout { grid-template-columns: 1fr; }

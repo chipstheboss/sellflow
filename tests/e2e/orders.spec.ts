@@ -35,6 +35,7 @@ test("COD order flows enforce scope, transitions and safe CSV replays", async ({
     await page.goto(origin + pageBase);
     await expect(page.getByRole("link", { name: "Suivante" })).toBeVisible();
     await page.getByRole("link", { name: "Nouvelle commande" }).click();
+    await expect(page.getByRole("heading", { name: "Nouvelle commande", exact: true })).toBeVisible();
     await page.getByLabel("Boutique").selectOption(storeId);
     await page.getByLabel("Nom du client").fill(body.name);
     await page.getByLabel("Téléphone").fill(body.phone);
@@ -42,6 +43,7 @@ test("COD order flows enforce scope, transitions and safe CSV replays", async ({
     await page.getByLabel("Ville", { exact: true }).fill(body.city);
     await page.getByLabel("Adresse de livraison").fill(body.address);
     await page.getByRole("button", { name: "Ajouter un produit" }).click();
+    await expect(page.getByLabel("Boutique")).toHaveValue(storeId);
     for (const [i, item] of body.items.entries()) {
       await page.getByRole("textbox", { name: `Produit ${i + 1}`, exact: true }).fill(item.label);
       await page.getByRole("spinbutton", { name: `Quantité ${i + 1}` }).fill(String(item.quantity));

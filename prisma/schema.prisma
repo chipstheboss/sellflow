@@ -150,6 +150,14 @@ enum BackgroundJobStatus {
   CANCELLED
 }
 
+model ConfirmationRateLimit {
+  bucket      String   @id
+  windowStart DateTime @db.Timestamptz(6)
+  hits        Int
+
+  @@index([windowStart])
+}
+
 model User {
   id              String    @id @default(cuid())
   name            String?

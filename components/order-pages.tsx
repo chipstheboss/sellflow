@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { MembershipRole } from "@prisma/client";
 import { PrivateFrame } from "./private-frame";
 import { AssignmentForm, DecisionForm, OrderForm, OrderNote } from "./order-forms";
+import { ConfirmationJournal } from "./confirmation-journal";
 import { AccessError, privatePage, rolePath } from "@/lib/auth/access";
 import { orderDetails, orderList, orderOptions } from "@/services/order-access";
 import { codLabels, confirmationLabels, deliveryLabels } from "@/lib/orders/rules";
@@ -132,6 +133,10 @@ export async function OrderDetailPage({ companyId, orderId, role, created }: {
       {order.internalNote && <p>Note interne · {order.internalNote}</p>}
     </section>
     {options && <>
+      <section className="management-section" aria-label="Journal des confirmations">
+        <h2>Journal des confirmations</h2>
+        <ConfirmationJournal api={`${api}/${order.id}/confirmation`} sendable={order.confirmationStatus === "TO_PROCESS" || order.confirmationStatus === "PENDING"} />
+      </section>
       <section className="management-section">
         <h2>Affectation</h2>
         <AssignmentForm api={`${api}/assignment`} agents={options.agents} orderId={order.id} selected={order.assignedToMembershipId} />

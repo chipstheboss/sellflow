@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 
 const db = new PrismaClient();
@@ -64,6 +64,9 @@ async function cleanup(run: string) {
       where: { userId: { in: users.map((user) => user.id) } }, select: { companyId: true },
     });
     await tx.invitation.deleteMany({ where: { companyId: { in: testCompanies } } });
+    await tx.confirmationToken.deleteMany({ where: { companyId: { in: testCompanies } } });
+    await tx.messageLog.deleteMany({ where: { companyId: { in: testCompanies } } });
+    await tx.backgroundJob.deleteMany({ where: { companyId: { in: testCompanies } } });
     await tx.importRow.deleteMany({ where: { companyId: { in: testCompanies } } });
     await tx.importBatch.deleteMany({ where: { companyId: { in: testCompanies } } });
     await tx.orderHistory.deleteMany({ where: { companyId: { in: testCompanies } } });
@@ -112,7 +115,42 @@ async function prepareOrders(run: string) {
 }
 
 const mode = process.argv[3];
-(action ? (mode === "verify-store" ? verifyDisabledStore(action) : mode === "prepare-orders" ? prepareOrders(action) : cleanup(action)) : setup()).catch((error: unknown) => {
+async function prepareConfirmation(run: string) {
+  if (!/^auth-test-[a-f\d-]{36}$/.test(run)) throw new Error("Invalid fixture ID");
+  const raw = createHash("sha256").update(run + ":expired").digest("base64url");
+  await db.confirmationToken.create({
+    data: {
+      companyId: `${run}-company`, orderId: `${run}-assigned`,
+      tokenHash: createHash("sha256").update(raw).digest("hex"),
+      createdAt: new Date(Date.now() - 7200_000), expiresAt: new Date(Date.now() - 3600_000),
+    },
+  });
+}
+
+async function verifyConfirmation(run: string) {
+  if (!/^auth-test-[a-f\d-]{36}$/.test(run)) throw new Error("Invalid fixture ID");
+  const orders = await db.order.findMany({
+    where: { companyId: `${run}-company`, externalReference: { in: ["email-confirm", "sms-cancel"] } },
+    include: { confirmationTokens: true, messages: true, jobs: true },
+  });
+  assert.equal(orders.length, 2);
+  for (const order of orders) {
+    assert.equal(order.confirmationTokens.length, 2);
+    assert.equal(order.confirmationTokens.filter((token) => token.consumedAt).length, 1);
+    for (const token of order.confirmationTokens) {
+      assert.match(token.tokenHash, /^[a-f0-9]{64}$/);
+      assert.equal(+token.expiresAt - +token.createdAt, 72 * 3600_000);
+    }
+    assert.equal(order.messages.length, 2);
+    assert.equal(order.jobs.length, 1);
+    assert.doesNotMatch(JSON.stringify([order.messages, order.jobs]), /\/confirmation#/);
+  }
+  console.log("Confirmed: SHA-256 only, 72-hour TTL, one consumed token per order and no links in logs or jobs.");
+}
+
+(action ? (mode === "verify-store" ? verifyDisabledStore(action) : mode === "prepare-orders" ? prepareOrders(action)
+  : mode === "prepare-confirmation" ? prepareConfirmation(action) : mode === "verify-confirmation" ? verifyConfirmation(action)
+  : cleanup(action)) : setup()).catch((error: unknown) => {
   console.error(error);
   process.exitCode = 1;
 }).finally(() => db.$disconnect());

@@ -1,5 +1,26 @@
 # État du projet
 
+## 3 décembre 2026 — F4, confirmation par e-mail et SMS
+
+- Dans la fiche commande, le commerçant peut demander un lien via les canaux de sa boutique. Le worker traite une intention PostgreSQL avec Bull et journalise le résultat par canal. Le SMS simulé est consultable depuis le journal par le commerçant autorisé pendant au plus 30 minutes.
+- Les jetons aléatoires de 32 octets sont stockés sous forme d’empreinte SHA-256, avec échéance par défaut de 72 heures. Le GET charge la page sans modifier la commande. Le choix produit une preuve temporaire. Le second POST valide la décision et l’historique dans une transaction PostgreSQL. Un lien utilisé affiche le résultat seul.
+- Limitation à 24 requêtes par jeton et 180 par source et par minute. La migration `20261203210000_public_confirmation` est appliquée et Prisma confirme la concordance du schéma.
+- ESLint, TypeScript, 12 tests Vitest et 7 tests Playwright passent. La recette a confirmé une commande depuis Mailpit et annulé une autre depuis le SMS simulé. Elle a vérifié les doubles clics, les liens expirés, le refus d’origine externe et la limitation de débit. PostgreSQL confirme une seule consommation par commande, les empreintes et le délai de 72 heures. Les données de recette ont été supprimées.
+- Le déclenchement actuel part de la fiche commande. Le déclenchement automatique et les relances planifiées sont prévus dans F5.
+
+[Guide et recette de confirmation](docs/confirmation.md)
+
+## 3 décembre 2026 — F3, commandes COD
+
+- La saisie et la modification partagent la validation des coordonnées, des lignes et des montants décimaux. La référence interne est générée. La référence externe est unique par boutique. Chaque création, modification et affectation est tracée.
+- La liste des commandes propose recherche, pagination, tri, filtres par boutique, agent, période Europe/Paris et trois statuts. Le commerçant dispose de l’affectation individuelle et groupée. L’agent retrouve uniquement ses commandes affectées.
+- Les lots CSV enregistrent le numéro et le résultat de chaque ligne. Le rejeu retrouve un lot identique et une reprise de lot préserve les lignes acceptées. La concurrence sur une référence est couverte par les verrous et l’unicité PostgreSQL.
+- Migration `20261203200000_cod_order_integrity` appliquée pour protéger les montants et lignes après expédition. Les décisions téléphoniques utilisent un service de transition avec verrouillage et historique. Le statut de livraison évolue dans un service séparé. Le COD reste dérivé des écritures.
+- ESLint, TypeScript, Docker Compose, 10 tests Vitest et 6 tests Playwright réussis. La recette COD a validé la saisie mobile, les permissions, l’affectation atomique, le blocage après expédition, la pagination et les courses de décision et d’import. Les données de recette ont été supprimées.
+- L’envoi automatique des demandes de confirmation et la création opérationnelle d’expéditions restent planifiés dans F4/F5 et F6.
+
+[Guide des commandes et imports CSV](docs/commandes-cod.md)
+
 ## 3 décembre 2026 — F2, entreprises, boutiques et équipes
 
 - Le lien **Gérer l’entreprise** ouvre les formulaires de profil, de boutiques, d’équipe et d’invitations. Une entreprise peut gérer plusieurs boutiques avec coordonnées, logo, transporteurs et réglages SMS/e-mail. Les modèles par canal et usage valident les variables et le lien de confirmation.
