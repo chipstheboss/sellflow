@@ -1,0 +1,14 @@
+node_modules/
+.npm-cache/
+.next/
+out/
+coverage/
+playwright-report/
+test-results/
+playwright/.cache/
+node-compile-cache/
+playwright-transform-cache/
+*.tsbuildinfo
+*.log
+.env*
+!.env.example

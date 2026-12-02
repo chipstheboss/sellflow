@@ -1,0 +1,36 @@
+# État du projet
+
+## 2 décembre 2026 — Initialisation du socle
+
+Projet initialisé dans `grow` avec Git sur `main`, Next.js 14, React 18, TypeScript, Tailwind CSS 3, ESLint, Prisma 5, NextAuth v4, Bull 4, un worker et les configurations Vitest et Playwright. La base applicative extérieure est restée intacte. Le socle prépare la configuration Google OAuth. Les comptes, boutiques, équipes, migrations métier et fixtures restent à implémenter.
+
+### Environnement et contrôles
+
+- Hôte Windows PowerShell avec Node.js 26.5.1, npm 11.17.0, Git 2.55.0, Docker Engine 29.6.2, Compose 5.3.1 et Docker Desktop en mode Linux sur WSL 2. Les images applicatives utilisent Node.js 22.
+- Le bac à sable bloquait l’accès au moteur Docker, le téléchargement npm et la résolution de chemins par esbuild. Les vérifications concernées ont été relancées avec autorisation.
+- `docker compose config --quiet` valide la configuration. PostgreSQL, Redis et Mailpit ont démarré avec des contrôles de santé positifs. `SELECT 1` retourne 1, Redis confirme `appendonly=yes` et `maxmemory-policy=noeviction`, Mailpit renvoie HTTP 200 sur `/readyz`.
+- `npm.cmd test` réussit ses deux tests Vitest. `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd run db:validate` et `npm.cmd run build` passent. L’image Next.js compile également sous Linux avec Node.js 22.
+- `docker compose up --build --wait --wait-timeout 180` se termine avec les cinq services en bonne santé. `/api/health` confirme les trois connexions. Le diagnostic `docker compose exec -T worker node --import tsx worker/check.ts` soumet et exécute une tâche Bull avec vérification de PostgreSQL et du SMTP. Un message fictif envoyé depuis le worker est visible dans Mailpit.
+- Les deux tests Playwright passent sur Chrome sous Windows contre les conteneurs Compose. Les cinq services restent démarrés.
+- `npm audit` signale 13 alertes de dépendances, dont 3 critiques. Les corrections proposées changent de version majeure. La stack imposée est conservée pour le socle local.
+
+Les commandes PowerShell de démarrage, de vérification et d’arrêt figurent dans le [guide de développement](docs/developpement.md).
+
+## 2 décembre 2026 — Phase 0, cadrage
+
+Six documents de cadrage livrés dans `grow`. Le cahier des charges fonctionnel et le rapport de PFA ont été retrouvés dans Téléchargements. Les versions V1 et V2 suivent le cahier des charges fonctionnel. Les séquences Shopify, WhatsApp et transporteur du rapport sont référencées comme conception V2.
+
+Le dossier de travail était vide à l’ouverture. Une base SellFlow distincte a été repérée dans `C:/Saas-gestion-automatisation-master` et consultée. Son manifeste déclare les principales dépendances imposées. Son code comporte des éléments Google OAuth, Shopify, analytics, Bull et Stripe. Le socle COD complet et son déploiement restent à établir dans le dossier de travail. La phase n’a modifié aucun code applicatif.
+
+## Vérifications
+
+| Contrôle | Résultat |
+| --- | --- |
+| Inventaire documentaire | PDF fonctionnel de 13 pages et chapitre d’architecture du rapport identifiés. Deux copies du PDF fonctionnel sont identiques. |
+| Vitest sur la base externe | Premier lancement bloqué par des permissions sur les écritures temporaires et de cache. Reprise avec répertoire temporaire accessible et `npm test -- --run --no-cache --maxWorkers=2 --minWorkers=1`. La suite `tests/analytics.test.ts` échoue au chargement de `@jest/globals`. Zéro test exécuté. |
+| Playwright sur la base externe | `playwright test --list` recense 10 scénarios liés à la tarification et à la facturation. La commande vérifie la collecte des scénarios. Leur exécution navigateur reste à faire. |
+| Recette V1 | À faire. Aucun module V1 déclaré opérationnel. |
+
+## Phase suivante
+
+Rattacher la base applicative au dossier de travail, corriger la configuration ou les imports de la suite analytics, établir une référence de tests, puis livrer Compose, les migrations et le socle d’accès. Les décisions ouvertes sur les liens simulés, le CSV, l’affectation et les indicateurs figurent dans [ARCHITECTURE.md](ARCHITECTURE.md).

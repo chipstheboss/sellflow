@@ -1,0 +1,13 @@
+import { PrismaClient } from "@prisma/client";
+
+const globalDatabase = globalThis as typeof globalThis & { prisma?: PrismaClient };
+
+export const prisma = globalDatabase.prisma ?? new PrismaClient();
+
+if (process.env.NODE_ENV !== "production") {
+  globalDatabase.prisma = prisma;
+}
+
+export async function checkDatabase() {
+  await prisma.$queryRaw`SELECT 1`;
+}
