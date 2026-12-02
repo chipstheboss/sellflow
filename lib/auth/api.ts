@@ -17,7 +17,12 @@ export async function privateApi(request: Request, action: (actor: Actor) => Pro
         throw new AccessError(400, "Un document JSON est requis.");
       }
     }
-    return NextResponse.json(await action(actor), { headers });
+    const result = await action(actor);
+    if (result instanceof Response) {
+      result.headers.set("Cache-Control", "no-store");
+      return result;
+    }
+    return NextResponse.json(result, { headers });
   } catch (error) {
     if (error instanceof AccessError) return NextResponse.json({ error: error.message }, { status: error.status, headers });
     console.error("SellFlow: private request failed");

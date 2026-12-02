@@ -77,10 +77,11 @@ test("merchant manages stores, transporters, channel templates and team access",
     const templates = page.getByRole("region", { name: "Modèles de messages" });
     const sms = templates.locator(".management-template-group").filter({ has: page.getByRole("heading", { name: "SMS", exact: true }) });
     await sms.getByText("Demande de confirmation · Par défaut").click();
-    await sms.getByLabel("Message", { exact: true }).fill("Bonjour {{variableInconnue}}.");
+    const message = sms.getByRole("textbox", { name: "Message", exact: true });
+    await message.fill("Bonjour {{variableInconnue}}.");
     await sms.getByRole("button", { name: "Enregistrer le modèle" }).click();
     await expect(sms.getByRole("alert")).toContainText("Variable inconnue");
-    await sms.getByLabel("Message", { exact: true }).fill("Bonjour {{customerName}} : {{confirmationLink}}");
+    await message.fill("Bonjour {{customerName}} : {{confirmationLink}}");
     await sms.getByRole("button", { name: "Enregistrer le modèle" }).click();
     await expect(sms.getByText("Modèle enregistré.")).toBeVisible();
 

@@ -1,0 +1,201 @@
+import { randomUUID } from "node:crypto";
+import { Prisma, type ConfirmationStatus, type DeliveryStatus, type HistoryOrigin } from "@prisma/client";
+import { AccessError, tenantAccess, type Actor, type TenantContext } from "@/lib/auth/access";
+import { canConfirm, canDeliver, OrderInputError, orderInput } from "@/lib/orders/rules";
+
+export type OrderInput = ReturnType<typeof orderInput>;
+
+export function parseOrder(body: Record<string, unknown>) {
+  try { return orderInput(body); } catch (error) {
+    if (error instanceof OrderInputError) throw new AccessError(400, error.message);
+    throw error;
+  }
+}
+
+export function isUniqueError(error: unknown) {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+}
+
+export async function lockReference(tx: Prisma.TransactionClient, companyId: string, storeId: string, reference: string | null) {
+  if (!reference) return;
+  const key = JSON.stringify([companyId, storeId, reference]);
+  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+}
+
+export async function activeStore(tx: Prisma.TransactionClient, companyId: string, id: string) {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM public."Store" WHERE "companyId" = ${companyId} AND id = ${id} AND active FOR SHARE`;
+  if (!rows.length) throw new AccessError(404, "Boutique active introuvable.");
+}
+
+export async function insertOrder(tx: Prisma.TransactionClient, context: TenantContext, storeId: string, data: OrderInput, source: "MANUAL" | "CSV") {
+  const companyId = context.company.id;
+  const { customer, items, ...fields } = data;
+  const row = await tx.customer.create({ data: { companyId, ...customer }, select: { id: true } });
+  const order = await tx.order.create({
+    data: {
+      companyId, storeId, customerId: row.id, reference: `SF-${randomUUID().replaceAll("-", "").toUpperCase()}`,
+      source, ...fields, items: { create: items },
+    },
+    select: { id: true, reference: true },
+  });
+  await tx.orderHistory.create({
+    data: {
+      companyId, orderId: order.id, actorMembershipId: context.membership.id, origin: "MERCHANT", event: "CREATED",
+      idempotencyKey: "created", nextConfirmation: "TO_PROCESS", nextDelivery: "NOT_SHIPPED", nextCod: "NOT_COLLECTED",
+      note: source === "CSV" ? "Commande importée par CSV." : "Commande saisie manuellement.",
+    },
+  });
+  return order;
+}
+
+async function uniqueReference<T>(action: () => Promise<T>) {
+  try { return await action(); } catch (error) {
+    if (isUniqueError(error)) throw new AccessError(409, "Cette référence externe existe dans cette boutique.");
+    throw error;
+  }
+}
+
+export function createOrder(actor: Actor, companyId: string, body: Record<string, unknown>) {
+  return uniqueReference(() => tenantAccess(actor, companyId, ["MERCHANT"], async (tx, context) => {
+    if (typeof body.storeId !== "string") throw new AccessError(400, "Choisissez une boutique.");
+    const input = parseOrder(body);
+    await activeStore(tx, companyId, body.storeId);
+    await lockReference(tx, companyId, body.storeId, input.externalReference);
+    return insertOrder(tx, context, body.storeId, input, "MANUAL");
+  }));
+}
+
+async function lockOrder(tx: Prisma.TransactionClient, companyId: string, orderId: string) {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM public."Order" WHERE "companyId" = ${companyId} AND id = ${orderId} FOR UPDATE`;
+  if (!rows.length) throw new AccessError(404, "Commande inaccessible.");
+  return tx.order.findUniqueOrThrow({
+    where: { companyId_id: { companyId, id: orderId } },
+    include: { shipment: { select: { id: true } } },
+  });
+}
+
+export function updateOrder(actor: Actor, companyId: string, orderId: string, body: Record<string, unknown>) {
+  return uniqueReference(() => tenantAccess(actor, companyId, ["MERCHANT"], async (tx, context) => {
+    const order = await lockOrder(tx, companyId, orderId);
+    const noteOnly = Object.keys(body).length === 1 && "internalNote" in body;
+    if (noteOnly) {
+      if (typeof body.internalNote !== "string" || body.internalNote.length > 2000) throw new AccessError(400, "Note invalide.");
+      await tx.order.update({ where: { id: orderId }, data: { internalNote: body.internalNote.trim() || null } });
+    } else {
+      if (order.deliveryStatus !== "NOT_SHIPPED" || order.shipment) {
+        throw new AccessError(409, "Les coordonnées, les lignes et le montant sont verrouillés après expédition.");
+      }
+      const { customer, items, ...fields } = parseOrder(body);
+      await lockReference(tx, companyId, order.storeId, fields.externalReference);
+      // Use a new snapshot on edit so older orders sharing this customer retain their contact data.
+      const contact = await tx.customer.create({ data: { companyId, ...customer }, select: { id: true } });
+      await tx.orderItem.deleteMany({ where: { companyId, orderId } });
+      await tx.order.update({
+        where: { id: orderId },
+        data: { ...fields, customerId: contact.id, items: { create: items } },
+      });
+    }
+    await tx.orderHistory.create({
+      data: {
+        companyId, orderId, actorMembershipId: context.membership.id, event: "UPDATED", origin: "MERCHANT",
+        idempotencyKey: randomUUID(), note: noteOnly ? "Note interne mise à jour." : "Coordonnées ou contenu de la commande mis à jour.",
+      },
+    });
+    return { id: orderId };
+  }));
+}
+
+export function assignOrders(actor: Actor, companyId: string, orderIds: unknown, membershipId: unknown) {
+  return tenantAccess(actor, companyId, ["MERCHANT"], async (tx, context) => {
+    if (!Array.isArray(orderIds) || !orderIds.length || orderIds.length > 50 ||
+        orderIds.some((id) => typeof id !== "string" || !id)) {
+      throw new AccessError(400, "Sélectionnez entre une et 50 commandes.");
+    }
+    if (membershipId !== null && (typeof membershipId !== "string" || !membershipId)) throw new AccessError(400, "Agent invalide.");
+    if (membershipId) {
+      const agents = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM public."Membership" WHERE "companyId" = ${companyId} AND id = ${membershipId}
+          AND role = 'AGENT' AND active FOR SHARE`;
+      if (!agents.length) throw new AccessError(404, "Agent actif introuvable.");
+    }
+    let updated = 0;
+    for (const id of [...new Set<string>(orderIds)].sort()) {
+      const order = await lockOrder(tx, companyId, id);
+      if (order.assignedToMembershipId === membershipId) continue;
+      await tx.order.update({ where: { id }, data: { assignedToMembershipId: membershipId } });
+      await tx.orderHistory.create({
+        data: {
+          companyId, orderId: id, actorMembershipId: context.membership.id, event: "ASSIGNED", origin: "MERCHANT",
+          idempotencyKey: randomUUID(), note: membershipId ? "Commande affectée à un agent." : "Affectation retirée.",
+        },
+      });
+      updated++;
+    }
+    return { updated };
+  });
+}
+
+type TransitionActor = { actorMembershipId: string | null; origin: HistoryOrigin; note: string | null };
+
+export async function transitionConfirmation(tx: Prisma.TransactionClient, companyId: string, orderId: string,
+  target: ConfirmationStatus, actor: TransitionActor) {
+  const order = await lockOrder(tx, companyId, orderId);
+  if (actor.origin === "AGENT" && order.assignedToMembershipId !== actor.actorMembershipId) {
+    throw new AccessError(404, "Commande inaccessible.");
+  }
+  const from = order.confirmationStatus;
+  if (from === target) return { status: from, changed: false };
+  if (!canConfirm(from, target)) throw new AccessError(409, "Transition de confirmation interdite.");
+  await tx.order.update({ where: { id: orderId }, data: { confirmationStatus: target } });
+  await tx.orderHistory.create({
+    data: {
+      companyId, orderId, ...actor, event: "CONFIRMATION_CHANGED", idempotencyKey: `confirmation:${target}`,
+      previousConfirmation: from, nextConfirmation: target,
+    },
+  });
+  if (target !== "PENDING") {
+    await tx.backgroundJob.updateMany({
+      where: { companyId, orderId, type: { in: ["REMIND_CUSTOMER", "ASSIGN_AGENT"] }, status: { in: ["PENDING", "PUBLISHED"] } },
+      data: { status: "CANCELLED" },
+    });
+  }
+  return { status: target, changed: true };
+}
+
+// The shipping service records the shipment in the same transaction before calling this transition.
+export async function transitionDelivery(tx: Prisma.TransactionClient, companyId: string, orderId: string,
+  target: DeliveryStatus, actor: TransitionActor) {
+  const order = await lockOrder(tx, companyId, orderId);
+  const from = order.deliveryStatus;
+  if (from === target) return { status: from, changed: false };
+  if (!canDeliver(from, target) || order.confirmationStatus !== "CONFIRMED" || !order.shipment || actor.origin === "AGENT") {
+    throw new AccessError(409, "Transition de livraison interdite.");
+  }
+  await tx.order.update({ where: { id: orderId }, data: { deliveryStatus: target } });
+  await tx.orderHistory.create({
+    data: {
+      companyId, orderId, ...actor, event: "DELIVERY_CHANGED", idempotencyKey: randomUUID(),
+      previousDelivery: from, nextDelivery: target,
+    },
+  });
+  return { status: target, changed: true };
+}
+
+export function phoneDecision(actor: Actor, companyId: string, orderId: string, body: Record<string, unknown>) {
+  return tenantAccess(actor, companyId, ["MERCHANT", "AGENT"], async (tx, { membership }) => {
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM public."Membership" WHERE "companyId" = ${companyId} AND id = ${membership.id}
+        AND active AND role = ${membership.role}::public."MembershipRole" FOR SHARE`;
+    if (!rows.length) throw new AccessError(404, "Accès à la commande révoqué.");
+    const { status, note } = body;
+    if (status !== "CONFIRMED" && status !== "CANCELLED" && status !== "NO_ANSWER") throw new AccessError(400, "Décision invalide.");
+    if (typeof note !== "string" || !note.trim() || note.length > 500) {
+      throw new AccessError(400, "Saisissez une note d’appel de 1 à 500 caractères.");
+    }
+    return transitionConfirmation(tx, companyId, orderId, status, {
+      actorMembershipId: membership.id, origin: membership.role, note: note.trim(),
+    });
+  });
+}

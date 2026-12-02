@@ -51,6 +51,11 @@ fieldset.management-box { display: grid; gap: .65rem; }
 .management-success { color: #a8f1cf; }
 .management-error { color: #ffb8b7; }
 .management-team li p, .space-list li p { overflow-wrap: anywhere; }
+.order-statuses { display: grid; gap: .35rem; color: #cee0ea; font-size: .9rem; }
+.orders-assignment { display: grid; gap: .75rem; }
+.order-actions { width: 100%; align-items: end; }
+.order-actions label { display: grid; gap: .3rem; }
+.management-section p { overflow-wrap: anywhere; }
 :focus-visible { outline: 2px solid #a8f1cf; outline-offset: .2rem; }
 @media (max-width: 720px) {
   .auth-layout { grid-template-columns: 1fr; }

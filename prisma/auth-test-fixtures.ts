@@ -64,6 +64,10 @@ async function cleanup(run: string) {
       where: { userId: { in: users.map((user) => user.id) } }, select: { companyId: true },
     });
     await tx.invitation.deleteMany({ where: { companyId: { in: testCompanies } } });
+    await tx.importRow.deleteMany({ where: { companyId: { in: testCompanies } } });
+    await tx.importBatch.deleteMany({ where: { companyId: { in: testCompanies } } });
+    await tx.orderHistory.deleteMany({ where: { companyId: { in: testCompanies } } });
+    await tx.orderItem.deleteMany({ where: { companyId: { in: testCompanies } } });
     await tx.messageTemplate.deleteMany({ where: { companyId: { in: testCompanies } } });
     await tx.carrier.deleteMany({ where: { companyId: { in: testCompanies } } });
     await tx.order.deleteMany({ where: { companyId: { in: testCompanies } } });
@@ -92,7 +96,23 @@ async function verifyDisabledStore(run: string) {
 }
 
 const action = process.argv[2];
-(action ? (process.argv[3] === "verify-store" ? verifyDisabledStore(action) : cleanup(action)) : setup()).catch((error: unknown) => {
+async function prepareOrders(run: string) {
+  if (!/^auth-test-[a-f\d-]{36}$/.test(run)) throw new Error("Invalid fixture ID");
+  const companyId = `${run}-company`;
+  const storeId = `${run}-store`;
+  await db.order.update({
+    where: { id: `${run}-unassigned` },
+    data: { confirmationStatus: "CONFIRMED", deliveryStatus: "SHIPPED" },
+  });
+  await db.order.createMany({ data: Array.from({ length: 22 }, (_, index) => ({
+    companyId, storeId, customerId: `${run}-customer`,
+    reference: `PAGE-${String(index + 1).padStart(2, "0")}`,
+    shippingAddress: "Adresse de test", shippingCity: "Rabat", codAmount: String(index + 1),
+  })) });
+}
+
+const mode = process.argv[3];
+(action ? (mode === "verify-store" ? verifyDisabledStore(action) : mode === "prepare-orders" ? prepareOrders(action) : cleanup(action)) : setup()).catch((error: unknown) => {
   console.error(error);
   process.exitCode = 1;
 }).finally(() => db.$disconnect());

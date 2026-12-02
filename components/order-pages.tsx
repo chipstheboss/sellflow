@@ -1,0 +1,168 @@
+import Link from "next/link";
+import type { MembershipRole } from "@prisma/client";
+import { PrivateFrame } from "./private-frame";
+import { AssignmentForm, DecisionForm, OrderForm, OrderNote } from "./order-forms";
+import { AccessError, privatePage, rolePath } from "@/lib/auth/access";
+import { orderDetails, orderList, orderOptions } from "@/services/order-access";
+import { codLabels, confirmationLabels, deliveryLabels } from "@/lib/orders/rules";
+
+type Query = Record<string, string | string[] | undefined>;
+const historyLabels = {
+  CREATED: "Création", UPDATED: "Modification", ASSIGNED: "Affectation", CONFIRMATION_CHANGED: "Décision de confirmation",
+  DELIVERY_CHANGED: "Statut de livraison", COLLECTION_RECORDED: "Collecte", PAYOUT_RECORDED: "Reversement",
+  AUTOMATION_EXECUTED: "Automatisation", DELIVERY_CORRECTED: "Correction de livraison",
+};
+const originLabels = { MERCHANT: "Commerçant", AGENT: "Agent", SYSTEM: "Système", CUSTOMER: "Client" };
+const date = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" });
+
+function StatusFilter({ label, name, value, options }: { label: string; name: string; value?: string; options: Record<string, string> }) {
+  return <label>{label} <select name={name} defaultValue={value ?? ""}>
+    <option value="">Tous</option>
+    {Object.entries(options).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+  </select></label>;
+}
+
+export async function OrdersListPage({ companyId, role, query }: { companyId: string; role: MembershipRole; query: Query }) {
+  const home = rolePath(companyId, role);
+  const path = `${home}/commandes`;
+  const api = `/api/companies/${encodeURIComponent(companyId)}/orders`;
+  const merchant = role === "MERCHANT";
+  const filters = Object.fromEntries(Object.entries(query).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+  const { result, options, filterError } = await privatePage(path, async (actor) => {
+    const options = await orderOptions(actor, companyId, [role]);
+    try {
+      return { result: await orderList(actor, companyId, [role], filters), options, filterError: null };
+    } catch (error) {
+      if (!(error instanceof AccessError) || error.status !== 400) throw error;
+      return { result: await orderList(actor, companyId, [role]), options, filterError: error.message };
+    }
+  });
+  const { orders, page, pages, total } = result;
+  const agents = Object.fromEntries(options.agents.map((agent) => [agent.id, agent.name ?? agent.email ?? "Agent"]));
+  const pageUrl = (number: number) => `${path}?${new URLSearchParams({ ...filters, page: String(number) })}`;
+  const rows = <ul className="space-list">
+    {orders.map((order) => <li key={order.id} className="order-row">
+      <div>
+        {merchant && <label className="management-check"><input type="checkbox" name="orders" value={order.id}
+          aria-label={`Sélectionner ${order.reference}`} />Sélectionner</label>}
+        <Link href={`${path}/${order.id}`}>{order.reference}</Link>
+        <p>{order.customer.name} · {order.shippingCity} · {order.store.name}</p>
+        <p>{date.format(order.createdAt)} · {order.codAmount.toFixed(2)} MAD</p>
+        {merchant && <p>{order.assignedToMembershipId ? agents[order.assignedToMembershipId] ?? "Membre indisponible" : "Non affectée"}</p>}
+      </div>
+      <div className="order-statuses">
+        <span>Confirmation · {confirmationLabels[order.confirmationStatus]}</span>
+        <span>Livraison · {deliveryLabels[order.deliveryStatus]}</span>
+        <span>COD · {codLabels[order.codStatus]}</span>
+      </div>
+    </li>)}
+  </ul>;
+  return <PrivateFrame title={merchant ? "Commandes COD" : "Mes commandes affectées"}>
+    <nav className="management-actions" aria-label="Navigation des commandes">
+      <Link href={home}>Retour à l’espace</Link>
+      {merchant && <><Link className="primary-button" href={`${path}/nouvelle`}>Nouvelle commande</Link><Link href={`${path}/imports`}>Imports CSV</Link></>}
+    </nav>
+    <form action={path} className="management-section account-form management-form">
+      <div className="management-grid">
+        <label>Rechercher <input name="q" defaultValue={filters.q} placeholder="Référence, nom ou téléphone" maxLength={120} /></label>
+        <label>Boutique <select name="store" defaultValue={filters.store ?? ""}>
+          <option value="">Toutes</option>{options.stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
+        </select></label>
+        {merchant && <label>Agent <select name="agent" defaultValue={filters.agent ?? ""}>
+          <option value="">Tous</option><option value="unassigned">Non affectées</option>
+          {Object.entries(agents).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select></label>}
+        <label>Date de début <input type="date" name="from" defaultValue={filters.from} /></label>
+        <label>Date de fin <input type="date" name="to" defaultValue={filters.to} /></label>
+        <StatusFilter label="Confirmation" name="confirmation" value={filters.confirmation} options={confirmationLabels} />
+        <StatusFilter label="Livraison" name="delivery" value={filters.delivery} options={deliveryLabels} />
+        <StatusFilter label="Paiement COD" name="cod" value={filters.cod} options={codLabels} />
+        <label>Tri <select name="sort" defaultValue={filters.sort ?? "newest"}>
+          <option value="newest">Plus récentes</option><option value="oldest">Plus anciennes</option>
+          <option value="amountAsc">Montant croissant</option><option value="amountDesc">Montant décroissant</option>
+        </select></label>
+      </div>
+      <div className="management-actions"><button className="secondary-button">Filtrer</button><Link href={path}>Réinitialiser</Link></div>
+      {filterError && <p role="alert" className="management-error">{filterError}</p>}
+    </form>
+    <p>{total} commande(s) · Page {page} sur {pages}</p>
+    {total === 0 ? <p>Aucune commande pour ces critères.</p> : merchant
+      ? <AssignmentForm api={`${api}/assignment`} agents={options.agents}>{rows}</AssignmentForm>
+      : rows}
+    <nav className="management-actions" aria-label="Pagination">
+      {page > 1 && <Link href={pageUrl(page - 1)}>Précédente</Link>}
+      {page < pages && <Link href={pageUrl(page + 1)}>Suivante</Link>}
+    </nav>
+  </PrivateFrame>;
+}
+
+export async function OrderDetailPage({ companyId, orderId, role, created }: {
+  companyId: string; orderId: string; role: MembershipRole; created?: string;
+}) {
+  const home = `${rolePath(companyId, role)}/commandes`;
+  const api = `/api/companies/${encodeURIComponent(companyId)}/orders`;
+  const { order, options } = await privatePage(`${home}/${orderId}`, async (actor) => ({
+    order: (await orderDetails(actor, companyId, orderId, [role])).order,
+    options: role === "MERCHANT" ? await orderOptions(actor, companyId, [role]) : null,
+  }));
+  const editable = order.deliveryStatus === "NOT_SHIPPED" && !order.shipment;
+  const contact = order.customer;
+  return <PrivateFrame title={order.reference}>
+    <Link href={home}>Retour aux commandes</Link>
+    {created === "1" && <p className="management-success" role="status">Commande créée.</p>}
+    <section className="management-section">
+      <h2>Suivi de la commande</h2>
+      <p>{order.store.name} · {date.format(order.createdAt)} · {order.source === "CSV" ? "Import CSV" : "Saisie manuelle"}</p>
+      {order.externalReference && <p>Référence externe · {order.externalReference}</p>}
+      <ul className="order-statuses">
+        <li>Confirmation · {confirmationLabels[order.confirmationStatus]}</li>
+        <li>Livraison · {deliveryLabels[order.deliveryStatus]}</li>
+        <li>COD · {codLabels[order.codStatus]}</li>
+      </ul>
+      <p><strong>{order.codAmount.toFixed(2)} MAD</strong> à encaisser</p>
+    </section>
+    <section className="management-section">
+      <h2>Client et livraison</h2>
+      <p>{contact.name} · {contact.phone}{contact.email ? ` · ${contact.email}` : ""}</p>
+      <p>{order.shippingAddress}, {order.shippingCity}</p>
+      <h2>Produits</h2>
+      {order.items.length === 0 ? <p>Aucun produit enregistré.</p> : <ul className="space-list">
+        {order.items.map((item) => <li key={item.id}><span>{item.label}</span><span>{item.quantity} × {item.unitPrice.toFixed(2)} MAD</span></li>)}
+      </ul>}
+      {order.internalNote && <p>Note interne · {order.internalNote}</p>}
+    </section>
+    {options && <>
+      <section className="management-section">
+        <h2>Affectation</h2>
+        <AssignmentForm api={`${api}/assignment`} agents={options.agents} orderId={order.id} selected={order.assignedToMembershipId} />
+      </section>
+      <section className="management-section">
+        <h2>Modifier la commande</h2>
+        {editable ? <OrderForm api={`${api}/${order.id}`} page={home} initial={{
+          storeId: order.store.id, ...contact, address: order.shippingAddress, city: order.shippingCity,
+          externalReference: order.externalReference, internalNote: order.internalNote, codAmount: order.codAmount.toFixed(2),
+          items: order.items.map((item) => ({ ...item, unitPrice: item.unitPrice.toFixed(2) })),
+        }} /> : <>
+          <p>Les coordonnées, les lignes et le montant sont verrouillés après expédition.</p>
+          <OrderNote api={`${api}/${order.id}`} note={order.internalNote} />
+        </>}
+      </section>
+    </>}
+    {(order.confirmationStatus === "TO_PROCESS" || order.confirmationStatus === "PENDING") && <section className="management-section">
+      <h2>Décision par téléphone</h2>
+      <DecisionForm api={`${api}/${order.id}/decision`} pending={order.confirmationStatus === "PENDING"} />
+    </section>}
+    <section className="management-section">
+      <h2>Historique chronologique</h2>
+      {!order.history.length ? <p>Aucun événement enregistré.</p> : <ol className="space-list">
+        {order.history.map((event) => <li key={event.id}><div>
+          <strong>{historyLabels[event.event]}</strong> · {originLabels[event.origin]}
+          <p>{event.note}</p>
+          {event.nextConfirmation && <p>{event.previousConfirmation ? `${confirmationLabels[event.previousConfirmation]} → ` : ""}{confirmationLabels[event.nextConfirmation]}</p>}
+          {event.nextDelivery && <p>{event.previousDelivery ? `${deliveryLabels[event.previousDelivery]} → ` : ""}{deliveryLabels[event.nextDelivery]}</p>}
+          {event.nextCod && <p>{event.previousCod ? `${codLabels[event.previousCod]} → ` : ""}{codLabels[event.nextCod]}</p>}
+        </div><time dateTime={event.createdAt.toISOString()}>{date.format(event.createdAt)}</time></li>)}
+      </ol>}
+    </section>
+  </PrivateFrame>;
+}

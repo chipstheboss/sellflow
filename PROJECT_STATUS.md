@@ -1,5 +1,15 @@
 # État du projet
 
+## 3 décembre 2026 — F2, entreprises, boutiques et équipes
+
+- Le lien **Gérer l’entreprise** ouvre les formulaires de profil, de boutiques, d’équipe et d’invitations. Une entreprise peut gérer plusieurs boutiques avec coordonnées, logo, transporteurs et réglages SMS/e-mail. Les modèles par canal et usage valident les variables et le lien de confirmation.
+- Les invitations existantes sont intégrées à la gestion d’équipe. Le commerçant peut révoquer une invitation en attente, modifier les rôles et désactiver ou réactiver un membre. Les changements d’accès sont sérialisés au niveau de l’entreprise. L’adhésion du commerçant connecté est protégée.
+- Migration `20261202210000_company_management` appliquée. Le déclencheur PostgreSQL refuse les nouvelles commandes d’une boutique désactivée. Une recette directe a vérifié que les deux commandes existantes étaient conservées et qu’une nouvelle insertion était refusée.
+- ESLint, TypeScript, la compilation et le démarrage Compose, quatre tests Vitest et cinq tests Playwright réussis. La recette navigateur a utilisé une largeur de 390 px, vérifié l’absence de débordement et couvert les refus pour les visiteurs, les agents, l’administration et les accès inter-entreprises. Les fixtures PostgreSQL ont été supprimées.
+- La configuration et les modèles sont persistés. L’envoi des messages de confirmation des commandes relève de F4/F5.
+
+[Guide de gestion](docs/gestion-entreprise.md)
+
 ## 2 décembre 2026 — Authentification et accès
 
 - NextAuth v4 avec Google, compte lié à l’identité Google vérifiée, sessions PostgreSQL et déconnexion avec révocation. Le secret local NextAuth et le mot de passe du rôle d’identité ont été générés dans `.env`.
