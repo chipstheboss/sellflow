@@ -1,12 +1,14 @@
 name: sellflow
 
 x-app-environment: &app-environment
-  DATABASE_URL: "postgresql://${POSTGRES_USER:?Set POSTGRES_USER}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB}?schema=public&connect_timeout=3&pool_timeout=3"
+  DATABASE_URL: "postgresql://sellflow_app:${SELLFLOW_APP_PASSWORD:-sellflow_app_local}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB}?schema=public&connect_timeout=3&pool_timeout=3"
   REDIS_URL: redis://redis:6379
   SMTP_HOST: mailpit
   SMTP_PORT: "1025"
 
 x-app-dependencies: &app-dependencies
+  db:
+    condition: service_completed_successfully
   postgres:
     condition: service_healthy
   redis:
@@ -54,10 +56,22 @@ services:
       timeout: 3s
       retries: 20
 
-  web:
-    build:
+  db:
+    image: sellflow-web
+    build: &web-build
       context: .
       dockerfile: Dockerfile
+    command: ["npm", "run", "db:setup"]
+    environment:
+      DATABASE_URL: "postgresql://${POSTGRES_USER:?Set POSTGRES_USER}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB}?schema=public"
+      SELLFLOW_APP_PASSWORD: "${SELLFLOW_APP_PASSWORD:-sellflow_app_local}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    image: sellflow-web
+    build: *web-build
     init: true
     environment:
       <<: *app-environment

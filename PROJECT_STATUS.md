@@ -1,5 +1,16 @@
 # État du projet
 
+## 2 décembre 2026 — Modèle PostgreSQL et migrations
+
+- 23 modèles Prisma pour F1 à F10, dont trois dimensions d’état indépendantes, montants MAD en `Decimal(14,2)` et intentions durables dans `BackgroundJob`.
+- Trois migrations appliquées sur `sellflow`, statut Prisma à jour. Compose exécute le service ponctuel `db` avant le web et le worker. Le rôle applicatif utilise le contexte transactionnel et les politiques PostgreSQL par entreprise.
+- Seed rejoué avec 2 entreprises, 6 commandes et 1 intention durable. La commande de 249 MAD est reversée intégralement. Celle de 179,90 MAD a reçu 100 MAD.
+- La recette sur une base PostgreSQL distincte passe avec le rôle applicatif. Elle couvre les accès hors périmètre, la suspension, les clés étrangères composées, les doublons de référence et de job, le blocage d’une expédition avant confirmation et deux reversements simultanés. Un seul reversement concurrent est accepté. Le versement du solde fait passer le COD à `PAID_OUT`.
+- Le traitement de reprise Redis, les parcours d’identité et les autorisations par rôle restent à implémenter dans leurs phases métier.
+- ESLint, TypeScript, Vitest (2 tests), la compilation Compose et Playwright (2 tests) passent. Le web et le worker sont en bonne santé après le passage au compte applicatif restreint. La tâche Bull de diagnostic réussit. La base de recette jetable a été supprimée après vérification.
+
+Le [guide de la base de données et diagramme ERD](docs/base-de-donnees.md) décrit le schéma et la procédure de recette.
+
 ## 2 décembre 2026 — Initialisation du socle
 
 Projet initialisé dans `grow` avec Git sur `main`, Next.js 14, React 18, TypeScript, Tailwind CSS 3, ESLint, Prisma 5, NextAuth v4, Bull 4, un worker et les configurations Vitest et Playwright. La base applicative extérieure est restée intacte. Le socle prépare la configuration Google OAuth. Les comptes, boutiques, équipes, migrations métier et fixtures restent à implémenter.

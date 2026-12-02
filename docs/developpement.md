@@ -35,6 +35,8 @@ Si le port 3000 est occupé, définir `WEB_HOST_PORT=3001` et `NEXTAUTH_URL=http
 
 ## Tests
 
+Compose lance un service ponctuel `db` pour appliquer les migrations avant le démarrage du web et du worker. Une sortie réussie de ce conteneur est attendue. Les commandes de seed et de recette PostgreSQL figurent dans le [guide de la base de données](base-de-donnees.md).
+
 ```powershell
 npm.cmd ci
 npm.cmd run lint

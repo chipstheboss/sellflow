@@ -11,12 +11,19 @@
     "start": "next start",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc --noEmit",
-    "postinstall": "prisma generate --allow-no-models",
-    "db:generate": "prisma generate --allow-no-models",
+    "postinstall": "prisma generate",
+    "db:generate": "prisma generate",
     "db:validate": "prisma validate",
+    "db:migrate": "prisma migrate deploy",
+    "db:status": "prisma migrate status",
+    "db:setup": "npm run db:migrate && node --import tsx prisma/provision.ts",
+    "db:seed": "prisma db seed",
     "worker": "node --import tsx worker/index.ts",
     "test": "vitest run",
     "test:e2e": "playwright test"
+  },
+  "prisma": {
+    "seed": "node --import tsx prisma/seed.ts"
   },
   "dependencies": {
     "@prisma/client": "5.22.0",

@@ -6,3 +6,613 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
+enum CompanyStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum MembershipRole {
+  MERCHANT
+  AGENT
+}
+
+enum Currency {
+  MAD
+}
+
+enum ConfirmationStatus {
+  TO_PROCESS
+  PENDING
+  CONFIRMED
+  CANCELLED
+  NO_ANSWER
+}
+
+enum DeliveryStatus {
+  NOT_SHIPPED
+  SHIPPED
+  IN_TRANSIT
+  DELIVERED
+  FAILED
+  RETURNED
+}
+
+enum CodStatus {
+  NOT_COLLECTED
+  COLLECTED
+  PARTIALLY_PAID_OUT
+  PAID_OUT
+}
+
+enum OrderSource {
+  MANUAL
+  CSV
+}
+
+enum HistoryOrigin {
+  MERCHANT
+  AGENT
+  CUSTOMER
+  SYSTEM
+}
+
+enum HistoryEvent {
+  CREATED
+  UPDATED
+  ASSIGNED
+  CONFIRMATION_CHANGED
+  DELIVERY_CHANGED
+  COLLECTION_RECORDED
+  PAYOUT_RECORDED
+  AUTOMATION_EXECUTED
+  DELIVERY_CORRECTED
+}
+
+enum MessageChannel {
+  SMS
+  EMAIL
+}
+
+enum MessageKind {
+  CONFIRMATION
+  REMINDER
+  THANK_YOU
+}
+
+enum MessageStatus {
+  QUEUED
+  SENT
+  FAILED
+  UNCERTAIN
+}
+
+enum AutomationTrigger {
+  ORDER_CREATED
+  NO_ANSWER
+  ORDER_CONFIRMED
+  ORDER_CANCELLED
+  ORDER_DELIVERED
+}
+
+enum AutomationAction {
+  SEND_CONFIRMATION
+  SEND_REMINDER
+  ASSIGN_AGENT
+  CLOSE_NO_ANSWER
+  NOTIFY_MERCHANT
+  MARK_READY_TO_SHIP
+  SEND_THANK_YOU
+}
+
+enum ExecutionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  SKIPPED
+}
+
+enum ImportStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum ImportRowStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  DUPLICATE
+}
+
+enum NotificationType {
+  ORDER_CONFIRMED
+  ORDER_CANCELLED
+  ORDER_NO_ANSWER
+  MESSAGE_FAILED
+}
+
+enum BackgroundJobType {
+  IMPORT_CSV
+  RUN_AUTOMATION
+  SEND_MESSAGE
+  REMIND_CUSTOMER
+  ASSIGN_AGENT
+}
+
+enum BackgroundJobStatus {
+  PENDING
+  PUBLISHED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+model User {
+  id              String    @id @default(cuid())
+  name            String?
+  email           String?   @unique
+  emailVerified   DateTime? @db.Timestamptz(3)
+  image           String?
+  isPlatformAdmin Boolean   @default(false)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
+
+  accounts    Account[]
+  sessions    Session[]
+  memberships Membership[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime @db.Timestamptz(3)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expires])
+}
+
+model Company {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  name        String
+  status      CompanyStatus @default(ACTIVE)
+  suspendedAt DateTime?     @db.Timestamptz(3)
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @db.Timestamptz(3)
+
+  stores      Store[]
+  memberships Membership[]
+  invitations Invitation[]
+  customers   Customer[]
+
+  @@index([status, createdAt])
+}
+
+model Membership {
+  id        String         @id @default(cuid())
+  companyId String
+  userId    String
+  role      MembershipRole
+  active    Boolean        @default(true)
+  createdAt DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime       @updatedAt @db.Timestamptz(3)
+  company   Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  user      User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  invitations    Invitation[]
+  assignedOrders Order[]
+  history        OrderHistory[]
+  notifications  Notification[]
+  imports        ImportBatch[]
+  payouts        Payout[]
+
+  @@unique([companyId, userId])
+  @@unique([companyId, id])
+  @@index([userId, active])
+  @@index([companyId, role, active])
+}
+
+model Invitation {
+  id                    String         @id @default(cuid())
+  companyId             String
+  invitedByMembershipId String
+  email                 String
+  role                  MembershipRole
+  tokenHash             String         @unique @db.Char(64)
+  expiresAt             DateTime       @db.Timestamptz(3)
+  acceptedAt            DateTime?      @db.Timestamptz(3)
+  revokedAt             DateTime?      @db.Timestamptz(3)
+  createdAt             DateTime       @default(now()) @db.Timestamptz(3)
+  company               Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  invitedBy             Membership     @relation(fields: [companyId, invitedByMembershipId], references: [companyId, id], onDelete: Restrict)
+
+  @@index([companyId, email])
+  @@index([expiresAt])
+}
+
+model Store {
+  id                     String           @id @default(cuid())
+  companyId              String
+  name                   String
+  contactPhone           String
+  contactEmail           String
+  city                   String
+  address                String
+  logoUrl                String?
+  currency               Currency         @default(MAD)
+  active                 Boolean          @default(true)
+  confirmationChannels   MessageChannel[] @default([EMAIL])
+  senderName             String?
+  confirmationTtlMinutes Int              @default(4320)
+  reminderDelayMinutes   Int              @default(1440)
+  takeoverDelayMinutes   Int              @default(2880)
+  createdAt              DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime         @updatedAt @db.Timestamptz(3)
+  company                Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  carriers  Carrier[]
+  orders    Order[]
+  templates MessageTemplate[]
+  rules     AutomationRule[]
+  imports   ImportBatch[]
+  jobs      BackgroundJob[]
+
+  @@unique([companyId, id])
+  @@index([companyId, active, name])
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  companyId String
+  name      String
+  phone     String
+  email     String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  orders    Order[]
+
+  @@unique([companyId, id])
+  @@index([companyId, name])
+  @@index([companyId, phone])
+}
+
+model Order {
+  id                     String             @id @default(cuid())
+  companyId              String
+  storeId                String
+  customerId             String
+  assignedToMembershipId String?
+  reference              String
+  externalReference      String?
+  source                 OrderSource        @default(MANUAL)
+  shippingAddress        String
+  shippingCity           String
+  internalNote           String?
+  codAmount              Decimal            @db.Decimal(14, 2)
+  collectedAmount        Decimal?           @db.Decimal(14, 2)
+  collectedAt            DateTime?          @db.Timestamptz(3)
+  paidOutAmount          Decimal            @default(0) @db.Decimal(14, 2)
+  confirmationStatus     ConfirmationStatus @default(TO_PROCESS)
+  deliveryStatus         DeliveryStatus     @default(NOT_SHIPPED)
+  codStatus              CodStatus          @default(NOT_COLLECTED)
+  createdAt              DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime           @updatedAt @db.Timestamptz(3)
+  store                  Store              @relation(fields: [companyId, storeId], references: [companyId, id], onDelete: Restrict)
+  customer               Customer           @relation(fields: [companyId, customerId], references: [companyId, id], onDelete: Restrict)
+  assignedTo             Membership?        @relation(fields: [companyId, assignedToMembershipId], references: [companyId, id], onDelete: Restrict)
+
+  items                OrderItem[]
+  history              OrderHistory[]
+  confirmationTokens   ConfirmationToken[]
+  messages             MessageLog[]
+  automationExecutions AutomationExecution[]
+  shipment             Shipment?
+  payouts              Payout[]
+  importRows           ImportRow[]
+  notifications        Notification[]
+  jobs                 BackgroundJob[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, storeId, id])
+  @@unique([companyId, reference])
+  @@unique([companyId, storeId, externalReference])
+  @@index([companyId, createdAt, id])
+  @@index([companyId, storeId, createdAt, id])
+  @@index([companyId, assignedToMembershipId, createdAt])
+  @@index([companyId, confirmationStatus, createdAt])
+  @@index([companyId, deliveryStatus, createdAt])
+  @@index([companyId, codStatus, createdAt])
+  @@index([companyId, codAmount, id])
+  @@index([companyId, customerId])
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  companyId String
+  orderId   String
+  label     String
+  quantity  Int
+  unitPrice Decimal @db.Decimal(14, 2)
+  order     Order   @relation(fields: [companyId, orderId], references: [companyId, id], onDelete: Restrict)
+
+  @@index([companyId, orderId])
+}
+
+model OrderHistory {
+  id                   String              @id @default(cuid())
+  companyId            String
+  orderId              String
+  actorMembershipId    String?
+  event                HistoryEvent
+  origin               HistoryOrigin
+  previousConfirmation ConfirmationStatus?
+  nextConfirmation     ConfirmationStatus?
+  previousDelivery     DeliveryStatus?
+  nextDelivery         DeliveryStatus?
+  previousCod          CodStatus?
+  nextCod              CodStatus?
+  note                 String?
+  idempotencyKey       String
+  createdAt            DateTime            @default(now()) @db.Timestamptz(3)
+  order                Order               @relation(fields: [companyId, orderId], references: [companyId, id], onDelete: Restrict)
+  actor                Membership?         @relation(fields: [companyId, actorMembershipId], references: [companyId, id], onDelete: Restrict)
+
+  @@unique([companyId, orderId, idempotencyKey])
+  @@index([companyId, orderId, createdAt])
+}
+
+model ConfirmationToken {
+  id         String    @id @default(cuid())
+  companyId  String
+  orderId    String
+  tokenHash  String    @unique @db.Char(64)
+  expiresAt  DateTime  @db.Timestamptz(3)
+  consumedAt DateTime? @db.Timestamptz(3)
+  revokedAt  DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  order      Order     @relation(fields: [companyId, orderId], references: [companyId, id], onDelete: Restrict)
+
+  @@index([companyId, orderId, expiresAt])
+  @@index([expiresAt])
+}
+
+model MessageTemplate {
+  id        String         @id @default(cuid())
+  companyId String
+  storeId   String
+  channel   MessageChannel
+  kind      MessageKind
+  subject   String?
+  body      String
+  updatedAt DateTime       @updatedAt @db.Timestamptz(3)
+  store     Store          @relation(fields: [companyId, storeId], references: [companyId, id], onDelete: Restrict)
+  messages  MessageLog[]
+
+  @@unique([companyId, storeId, id])
+  @@unique([companyId, storeId, channel, kind])
+}
+
+model MessageLog {
+  id                String           @id @default(cuid())
+  companyId         String
+  storeId           String
+  orderId           String
+  templateId        String?
+  channel           MessageChannel
+  kind              MessageKind
+  status            MessageStatus    @default(QUEUED)
+  recipientMasked   String
+  providerReference String?
+  errorCode         String?
+  idempotencyKey    String
+  createdAt         DateTime         @default(now()) @db.Timestamptz(3)
+  sentAt            DateTime?        @db.Timestamptz(3)
+  updatedAt         DateTime         @updatedAt @db.Timestamptz(3)
+  order             Order            @relation(fields: [companyId, storeId, orderId], references: [companyId, storeId, id], onDelete: Restrict)
+  template          MessageTemplate? @relation(fields: [companyId, storeId, templateId], references: [companyId, storeId, id], onDelete: Restrict)
+
+  @@unique([companyId, idempotencyKey])
+  @@index([companyId, storeId, createdAt])
+  @@index([companyId, orderId, createdAt])
+}
+
+model AutomationRule {
+  id           String                @id @default(cuid())
+  companyId    String
+  storeId      String
+  name         String
+  trigger      AutomationTrigger
+  action       AutomationAction
+  channel      MessageChannel?
+  delayMinutes Int                   @default(0)
+  active       Boolean               @default(true)
+  createdAt    DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime              @updatedAt @db.Timestamptz(3)
+  store        Store                 @relation(fields: [companyId, storeId], references: [companyId, id], onDelete: Restrict)
+  executions   AutomationExecution[]
+
+  @@unique([companyId, storeId, id])
+  @@index([companyId, storeId, trigger, active])
+}
+
+model AutomationExecution {
+  id          String            @id @default(cuid())
+  companyId   String
+  storeId     String
+  ruleId      String
+  orderId     String
+  trigger     AutomationTrigger
+  action      AutomationAction
+  status      ExecutionStatus   @default(PENDING)
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3)
+  completedAt DateTime?         @db.Timestamptz(3)
+  errorCode   String?
+  rule        AutomationRule    @relation(fields: [companyId, storeId, ruleId], references: [companyId, storeId, id], onDelete: Restrict)
+  order       Order             @relation(fields: [companyId, storeId, orderId], references: [companyId, storeId, id], onDelete: Restrict)
+
+  @@unique([companyId, ruleId, orderId, trigger])
+  @@index([companyId, orderId, createdAt])
+}
+
+model Carrier {
+  id                  String     @id @default(cuid())
+  companyId           String
+  storeId             String
+  name                String
+  websiteUrl          String?
+  trackingUrlTemplate String?
+  notes               String?
+  active              Boolean    @default(true)
+  createdAt           DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime   @updatedAt @db.Timestamptz(3)
+  store               Store      @relation(fields: [companyId, storeId], references: [companyId, id], onDelete: Restrict)
+  shipments           Shipment[]
+
+  @@unique([companyId, storeId, id])
+  @@unique([companyId, storeId, name])
+}
+
+model Shipment {
+  id             String   @id @default(cuid())
+  companyId      String
+  storeId        String
+  orderId        String
+  carrierId      String
+  trackingNumber String
+  shippedAt      DateTime @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+  order          Order    @relation(fields: [companyId, storeId, orderId], references: [companyId, storeId, id], onDelete: Restrict)
+  carrier        Carrier  @relation(fields: [companyId, storeId, carrierId], references: [companyId, storeId, id], onDelete: Restrict)
+
+  @@unique([companyId, orderId])
+  @@unique([companyId, storeId, orderId])
+  @@unique([companyId, storeId, carrierId, trackingNumber])
+  @@index([companyId, storeId, shippedAt])
+}
+
+model Payout {
+  id                     String     @id @default(cuid())
+  companyId              String
+  orderId                String
+  recordedByMembershipId String
+  reference              String
+  amount                 Decimal    @db.Decimal(14, 2)
+  paidAt                 DateTime   @db.Timestamptz(3)
+  createdAt              DateTime   @default(now()) @db.Timestamptz(3)
+  order                  Order      @relation(fields: [companyId, orderId], references: [companyId, id], onDelete: Restrict)
+  recordedBy             Membership @relation(fields: [companyId, recordedByMembershipId], references: [companyId, id], onDelete: Restrict)
+
+  @@unique([companyId, reference])
+  @@index([companyId, orderId, paidAt])
+}
+
+model ImportBatch {
+  id                      String          @id @default(cuid())
+  companyId               String
+  storeId                 String
+  submittedByMembershipId String
+  fileName                String
+  idempotencyKey          String
+  status                  ImportStatus    @default(PENDING)
+  createdAt               DateTime        @default(now()) @db.Timestamptz(3)
+  completedAt             DateTime?       @db.Timestamptz(3)
+  store                   Store           @relation(fields: [companyId, storeId], references: [companyId, id], onDelete: Restrict)
+  submittedBy             Membership      @relation(fields: [companyId, submittedByMembershipId], references: [companyId, id], onDelete: Restrict)
+  rows                    ImportRow[]
+  jobs                    BackgroundJob[]
+
+  @@unique([companyId, storeId, id])
+  @@unique([companyId, storeId, idempotencyKey])
+  @@index([companyId, storeId, createdAt])
+}
+
+model ImportRow {
+  id                String          @id @default(cuid())
+  companyId         String
+  storeId           String
+  batchId           String
+  orderId           String?
+  rowNumber         Int
+  status            ImportRowStatus @default(PENDING)
+  externalReference String?
+  errorCode         String?
+  payload           Json?
+  updatedAt         DateTime        @updatedAt @db.Timestamptz(3)
+  batch             ImportBatch     @relation(fields: [companyId, storeId, batchId], references: [companyId, storeId, id], onDelete: Restrict)
+  order             Order?          @relation(fields: [companyId, storeId, orderId], references: [companyId, storeId, id], onDelete: Restrict)
+
+  @@unique([companyId, storeId, batchId, rowNumber])
+  @@index([companyId, storeId, orderId])
+}
+
+model Notification {
+  id                    String           @id @default(cuid())
+  companyId             String
+  orderId               String
+  recipientMembershipId String
+  type                  NotificationType
+  idempotencyKey        String
+  createdAt             DateTime         @default(now()) @db.Timestamptz(3)
+  readAt                DateTime?        @db.Timestamptz(3)
+  order                 Order            @relation(fields: [companyId, orderId], references: [companyId, id], onDelete: Restrict)
+  recipient             Membership       @relation(fields: [companyId, recipientMembershipId], references: [companyId, id], onDelete: Restrict)
+
+  @@unique([companyId, recipientMembershipId, idempotencyKey])
+  @@index([companyId, recipientMembershipId, readAt, createdAt])
+  @@index([companyId, orderId])
+}
+
+model BackgroundJob {
+  id             String              @id @default(cuid())
+  companyId      String
+  storeId        String
+  orderId        String?
+  importBatchId  String?
+  type           BackgroundJobType
+  status         BackgroundJobStatus @default(PENDING)
+  idempotencyKey String
+  payload        Json?
+  runAt          DateTime            @default(now()) @db.Timestamptz(3)
+  attempts       Int                 @default(0)
+  maxAttempts    Int                 @default(5)
+  leaseExpiresAt DateTime?           @db.Timestamptz(3)
+  lastErrorCode  String?
+  createdAt      DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime            @updatedAt @db.Timestamptz(3)
+  completedAt    DateTime?           @db.Timestamptz(3)
+  store          Store               @relation(fields: [companyId, storeId], references: [companyId, id], onDelete: Restrict)
+  order          Order?              @relation(fields: [companyId, storeId, orderId], references: [companyId, storeId, id], onDelete: Restrict)
+  importBatch    ImportBatch?        @relation(fields: [companyId, storeId, importBatchId], references: [companyId, storeId, id], onDelete: Restrict)
+
+  @@unique([companyId, idempotencyKey])
+  @@index([status, runAt, id])
+  @@index([status, leaseExpiresAt, id])
+  @@index([companyId, orderId])
+  @@index([companyId, storeId, importBatchId])
+}
