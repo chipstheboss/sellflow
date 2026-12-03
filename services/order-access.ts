@@ -37,6 +37,8 @@ function orderFilter(filters: Filters, context: TenantContext): Prisma.OrderWher
       confirmationStatus: status(filters.confirmation, confirmationLabels),
       deliveryStatus: status(filters.delivery, deliveryLabels),
       codStatus: status(filters.cod, codLabels),
+      ...(filters.ready === "1" ? { AND: [{ confirmationStatus: "CONFIRMED", deliveryStatus: "NOT_SHIPPED",
+        shipment: null, automationExecutions: { some: { action: "MARK_READY_TO_SHIP", status: "COMPLETED" } } }] } : {}),
       createdAt: from || to ? { gte: from, lt: to } : undefined,
       ...(context.membership.role === "MERCHANT" && filters.agent ? {
         assignedToMembershipId: filters.agent === "unassigned" ? null : filters.agent,

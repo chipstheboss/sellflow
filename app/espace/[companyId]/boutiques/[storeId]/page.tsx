@@ -4,6 +4,8 @@ import { PrivateFrame } from "@/components/private-frame";
 import { privatePage, rolePath, tenantAccess } from "@/lib/auth/access";
 import { templateChannels, templateKinds, templateLabels } from "@/lib/management/config";
 import { storeSettings } from "@/services/management";
+import { automationSettings } from "@/services/automation-settings";
+import { AutomationPanel } from "@/components/automation-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -15,9 +17,10 @@ export default async function StoreManagement({ params, searchParams }: {
   const pageBase = `${merchantHome}/boutiques`;
   const page = `${pageBase}/${encodeURIComponent(storeId)}`;
   const apiBase = `/api/companies/${encodeURIComponent(companyId)}/stores`;
-  const store = await privatePage(page, (actor) => storeId === "nouvelle"
+  const detail = await privatePage(page, (actor) => storeId === "nouvelle"
     ? tenantAccess(actor, companyId, ["MERCHANT"], async () => null)
-    : storeSettings(actor, companyId, storeId));
+    : Promise.all([storeSettings(actor, companyId, storeId), automationSettings(actor, companyId, storeId)]));
+  const [store, automations] = detail ?? [null, null];
   const endpoint = `${apiBase}/${encodeURIComponent(storeId)}`;
 
   return <PrivateFrame title={store?.name ?? "Nouvelle boutique"}>
@@ -55,6 +58,7 @@ export default async function StoreManagement({ params, searchParams }: {
           })}
         </div>)}
       </section>
+      {automations && <AutomationPanel api={`${endpoint}/automations`} ordersPage={`${merchantHome}/commandes`} initial={automations} />}
     </>}
   </PrivateFrame>;
 }

@@ -62,8 +62,10 @@ export async function OrdersListPage({ companyId, role, query }: { companyId: st
     <nav className="management-actions" aria-label="Navigation des commandes">
       <Link href={home}>Retour à l’espace</Link>
       {merchant && <><Link className="primary-button" href={`${path}/nouvelle`}>Nouvelle commande</Link><Link href={`${path}/imports`}>Imports CSV</Link></>}
+      {merchant && <Link href={`${path}?ready=1`}>Prêtes à expédier</Link>}
     </nav>
     <form action={path} className="management-section account-form management-form">
+      {filters.ready === "1" && <><input type="hidden" name="ready" value="1" /><p>Commandes prêtes à expédier</p></>}
       <div className="management-grid">
         <label>Rechercher <input name="q" defaultValue={filters.q} placeholder="Référence, nom ou téléphone" maxLength={120} /></label>
         <label>Boutique <select name="store" defaultValue={filters.store ?? ""}>

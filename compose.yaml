@@ -104,6 +104,7 @@ services:
       <<: *app-environment
       DISPATCH_DATABASE_URL: "postgresql://sellflow_dispatcher:${SELLFLOW_DISPATCH_PASSWORD:-sellflow_dispatch_local}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB}?schema=public"
       PUBLIC_BASE_URL: "${NEXTAUTH_URL:-http://localhost:3000}"
+      AUTOMATION_LEASE_SECONDS: "${AUTOMATION_LEASE_SECONDS:-120}"
       SMS_SIMULATOR_KEY: "${SMS_SIMULATOR_KEY:-sellflow-local-sms-preview}"
     depends_on: *app-dependencies
     healthcheck:

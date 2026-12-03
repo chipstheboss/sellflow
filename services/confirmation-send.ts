@@ -1,8 +1,7 @@
 import type { MessageChannel, Prisma } from "@prisma/client";
 import { AccessError, tenantAccess, type Actor } from "@/lib/auth/access";
 import { lockOrder } from "./orders";
-
-export const confirmationPurpose = "ORDER_CONFIRMATION";
+import { queueConfirmation } from "./automation-intents";
 
 export function requestConfirmation(actor: Actor, companyId: string, orderId: string) {
   return tenantAccess(actor, companyId, ["MERCHANT"], async (tx) => {
@@ -12,16 +11,7 @@ export function requestConfirmation(actor: Actor, companyId: string, orderId: st
     const existing = await tx.backgroundJob.findUnique({ where, select: { id: true, status: true } });
     if (existing) return existing;
     if (!["TO_PROCESS", "PENDING"].includes(order.confirmationStatus)) throw new AccessError(409, "Cette commande a déjà une décision.");
-    const store = await tx.store.findUniqueOrThrow({
-      where: { companyId_id: { companyId, id: order.storeId } }, select: { confirmationChannels: true },
-    });
-    return tx.backgroundJob.create({
-      data: {
-        companyId, orderId, storeId: order.storeId, type: "SEND_MESSAGE", idempotencyKey,
-        payload: { purpose: confirmationPurpose, channels: store.confirmationChannels },
-      },
-      select: { id: true, status: true },
-    });
+    return queueConfirmation(tx, { companyId, orderId, storeId: order.storeId });
   });
 }
 
@@ -31,9 +21,9 @@ export async function confirmationJournal(tx: Prisma.TransactionClient, companyI
     select: { status: true },
   });
   const messages = await tx.messageLog.findMany({
-    where: { companyId, orderId, kind: "CONFIRMATION" },
+    where: { companyId, orderId },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: { id: true, channel: true, status: true, recipientMasked: true, providerReference: true, errorCode: true, createdAt: true, sentAt: true },
+    select: { id: true, kind: true, channel: true, status: true, recipientMasked: true, providerReference: true, errorCode: true, createdAt: true, sentAt: true },
   });
   return { job, messages };
 }

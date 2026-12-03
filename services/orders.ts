@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Prisma, type ConfirmationStatus, type DeliveryStatus, type HistoryOrigin } from "@prisma/client";
 import { AccessError, tenantAccess, type Actor, type TenantContext } from "@/lib/auth/access";
 import { canConfirm, canDeliver, OrderInputError, orderInput } from "@/lib/orders/rules";
+import { cancelUnanswered, enqueueRules } from "./automation-intents";
 
 export type OrderInput = ReturnType<typeof orderInput>;
 
@@ -46,6 +47,7 @@ export async function insertOrder(tx: Prisma.TransactionClient, context: TenantC
       note: source === "CSV" ? "Commande importée par CSV." : "Commande saisie manuellement.",
     },
   });
+  await enqueueRules(tx, { companyId, storeId, orderId: order.id }, "ORDER_CREATED");
   return order;
 }
 
@@ -155,11 +157,13 @@ export async function transitionConfirmation(tx: Prisma.TransactionClient, compa
       previousConfirmation: from, nextConfirmation: target,
     },
   });
-  if (target !== "PENDING") {
-    await tx.backgroundJob.updateMany({
-      where: { companyId, orderId, type: { in: ["REMIND_CUSTOMER", "ASSIGN_AGENT"] }, status: { in: ["PENDING", "PUBLISHED"] } },
-      data: { status: "CANCELLED" },
-    });
+  const scope = { companyId, storeId: order.storeId, orderId };
+  if (target === "PENDING") await enqueueRules(tx, scope, "NO_ANSWER");
+  else {
+    await cancelUnanswered(tx, companyId, orderId);
+    if (target === "CONFIRMED" || target === "CANCELLED") {
+      await enqueueRules(tx, scope, target === "CONFIRMED" ? "ORDER_CONFIRMED" : "ORDER_CANCELLED");
+    }
   }
   return { status: target, changed: true };
 }
@@ -180,6 +184,7 @@ export async function transitionDelivery(tx: Prisma.TransactionClient, companyId
       previousDelivery: from, nextDelivery: target,
     },
   });
+  if (target === "DELIVERED") await enqueueRules(tx, { companyId, storeId: order.storeId, orderId }, "ORDER_DELIVERED");
   return { status: target, changed: true };
 }
 

@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { AccessError, tenantAccess, type Actor } from "@/lib/auth/access";
 import { identityDb } from "@/repositories/identity";
 import { booleanField, parseCarrier, parseStore, parseTemplate, textField } from "./management-validation";
+import { initializeRules } from "./automation-intents";
 
 type Body = Record<string, unknown>;
 type Member = { id: string; name: string | null; email: string | null; role: "MERCHANT" | "AGENT"; active: boolean; isSelf: boolean };
@@ -83,9 +84,11 @@ export function storeSettings(actor: Actor, companyId: string, storeId: string) 
 }
 
 export function createStore(actor: Actor, companyId: string, body: Body) {
-  return merchant(actor, companyId, (tx) => tx.store.create({
-    data: { companyId, ...parseStore(body) }, select: { id: true },
-  }));
+  return merchant(actor, companyId, async (tx) => {
+    const store = await tx.store.create({ data: { companyId, ...parseStore(body) }, select: { id: true } });
+    await initializeRules(tx, companyId, store.id);
+    return store;
+  });
 }
 
 export function updateStore(actor: Actor, companyId: string, storeId: string, body: Body) {

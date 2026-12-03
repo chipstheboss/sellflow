@@ -67,6 +67,10 @@ async function cleanup(run: string) {
     await tx.confirmationToken.deleteMany({ where: { companyId: { in: testCompanies } } });
     await tx.messageLog.deleteMany({ where: { companyId: { in: testCompanies } } });
     await tx.backgroundJob.deleteMany({ where: { companyId: { in: testCompanies } } });
+    await tx.notification.deleteMany({ where: { companyId: { in: testCompanies } } });
+    await tx.automationExecution.deleteMany({ where: { companyId: { in: testCompanies } } });
+    await tx.automationRule.deleteMany({ where: { companyId: { in: testCompanies } } });
+    await tx.shipment.deleteMany({ where: { companyId: { in: testCompanies } } });
     await tx.importRow.deleteMany({ where: { companyId: { in: testCompanies } } });
     await tx.importBatch.deleteMany({ where: { companyId: { in: testCompanies } } });
     await tx.orderHistory.deleteMany({ where: { companyId: { in: testCompanies } } });

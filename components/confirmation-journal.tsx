@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { submitJson } from "@/lib/client/json";
 
-type Entry = { id: string; channel: "SMS" | "EMAIL"; status: "QUEUED" | "SENT" | "FAILED" | "UNCERTAIN"; recipientMasked: string; errorCode: string | null; createdAt: string };
+type Entry = { id: string; kind: "CONFIRMATION" | "REMINDER" | "THANK_YOU"; channel: "SMS" | "EMAIL"; status: "QUEUED" | "SENT" | "FAILED" | "UNCERTAIN"; recipientMasked: string; errorCode: string | null; createdAt: string };
 type Journal = { job: { status: string } | null; messages: Entry[] };
 const statuses = { QUEUED: "En attente", SENT: "Envoyé", FAILED: "Échec", UNCERTAIN: "Résultat incertain" };
 const errors: Record<string, string> = {
@@ -12,6 +12,7 @@ const errors: Record<string, string> = {
   SEND_IN_PROGRESS: "Envoi commencé, résultat non confirmé",
   PROVIDER_REJECTED: "Envoi refusé par le fournisseur",
   DELIVERY_UNCERTAIN: "Résultat du fournisseur inconnu",
+  RETRYABLE_TRANSPORT: "Échec temporaire, nouvelle tentative planifiée",
 };
 const dates = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" });
 
@@ -76,7 +77,7 @@ export function ConfirmationJournal({ api, sendable }: { api: string; sendable: 
     {!!journal?.messages.length && <ul className="space-list">{journal.messages.map((message) => <li key={message.id}>
       <div>
         <strong>{message.channel === "SMS" ? "SMS simulé" : "E-mail"} · {statuses[message.status]}</strong>
-        <p>{message.recipientMasked} · {dates.format(new Date(message.createdAt))}</p>
+        <p>{message.kind === "REMINDER" ? "Relance · " : message.kind === "THANK_YOU" ? "Remerciement · " : ""}{message.recipientMasked} · {dates.format(new Date(message.createdAt))}</p>
         {message.errorCode && <p>{errors[message.errorCode] ?? "Envoi non confirmé"}</p>}
       </div>
       {message.channel === "SMS" && message.status === "SENT" && <button className="secondary-button" onClick={() => openSms(message.id)}>{sms?.id === message.id ? "Fermer l’aperçu" : "Voir le SMS simulé"}</button>}

@@ -17,7 +17,7 @@ Le résumé contient la référence, la ville, les articles et le montant COD. P
 - `SMS_SIMULATOR_KEY` protège le service interne du simulateur. `SELLFLOW_DISPATCH_PASSWORD` correspond au compte de lecture des intentions du worker. Les valeurs locales ont été produites dans `.env`. Utiliser des secrets propres à l’environnement lors d’un déploiement.
 - Le limiteur PostgreSQL applique 24 requêtes par jeton et 180 par source par minute. En accès local direct, la limite par source est partagée. Pour une adresse par source derrière un proxy qui réécrit le dernier élément de `X-Forwarded-For`, configurer `CONFIRMATION_TRUST_PROXY=true` et réserver l’accès direct au serveur au proxy.
 
-L’envoi est déclenché depuis la fiche commande. Les règles automatiques et les relances planifiées font partie de F5.
+L’envoi manuel reste accessible depuis la fiche commande. Les [automatisations par boutique](automatisations.md) déclenchent aussi l’envoi initial et les relances planifiées.
 
 ## Recette locale
 

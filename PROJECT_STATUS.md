@@ -1,5 +1,15 @@
 # État du projet
 
+## 3 décembre 2026 — F5, automatisations et reprise des tâches
+
+- Règles par boutique avec activation, délais et canaux. Valeurs initiales de 24 h pour la relance et 48 h pour l’affectation depuis le premier envoi. Mode de démonstration à délais courts dans l’interface.
+- Les événements de commande créent leurs intentions et exécutions dans la même transaction PostgreSQL. Le worker Node.js réconcilie ces intentions avec Bull 4 et Redis à l’aide de l’identifiant stable du job. Les baux expirés sont récupérés. Les règles et états courants sont revérifiés.
+- Envoi initial, relance unique, affectation à un agent actif, clôture téléphonique, notifications de confirmation et d’annulation, liste **Prêtes à expédier** et remerciement optionnel après livraison. Déclencheur de livraison vérifié via le service métier. Les écrans d’expédition restent prévus dans F6.
+- Tentatives bornées avec attente exponentielle et supervision par boutique. Un résultat d’envoi incertain reste consultable et ne déclenche pas de renvoi automatique. Les tâches d’attente sont annulées quand une décision est enregistrée.
+- Migration `20261203220000_automation_dispatch` appliquée. ESLint, TypeScript, 15 tests Vitest et 8 tests Playwright réussis. La recette Docker a tué le worker, redémarré Redis, supprimé un job fictif et vérifié sa republication, une intention non publiée, un bail abandonné, la suspension et l’absence de renvoi incertain. Quatre prises de bail concurrentes ont produit un seul détenteur. Les données de recette ont été supprimées.
+
+[Configuration et script de recette](docs/automatisations.md)
+
 ## 3 décembre 2026 — F4, confirmation par e-mail et SMS
 
 - Dans la fiche commande, le commerçant peut demander un lien via les canaux de sa boutique. Le worker traite une intention PostgreSQL avec Bull et journalise le résultat par canal. Le SMS simulé est consultable depuis le journal par le commerçant autorisé pendant au plus 30 minutes.
