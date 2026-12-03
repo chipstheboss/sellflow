@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirmation } from "./ui/confirmation";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -11,6 +13,7 @@ import type { shipmentPanel } from "@/services/shipping";
 type Panel = Awaited<ReturnType<typeof shipmentPanel>>;
 
 export function ShippingPanel({ panel, api, management }: { panel: Panel; api: string; management: string }) {
+  const confirm = useConfirmation();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ message: string; error: boolean }>();
@@ -19,7 +22,7 @@ export function ShippingPanel({ panel, api, management }: { panel: Panel; api: s
     event.preventDefault();
     if (busy) return;
     const fields = Object.fromEntries(new FormData(event.currentTarget));
-    if (correction && !window.confirm("Appliquer cette correction au statut final et l’inscrire dans l’historique ?")) return;
+    if (correction && !await confirm("Appliquer cette correction au statut final et l’inscrire dans l’historique ?")) return;
     setBusy(true);
     setFeedback(undefined);
     try {

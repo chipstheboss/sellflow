@@ -117,8 +117,8 @@ test("prepares and tracks exactly one parcel with audited status changes", async
     await page.getByText("Corriger exceptionnellement le statut final", { exact: true }).click();
     await page.getByRole("combobox", { name: "Statut corrigé" }).selectOption("DELIVERED", { timeout: 7000 });
     await page.getByLabel("Motif de la correction").fill("La remise du colis a été vérifiée.");
-    page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Appliquer la correction" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Confirmer", exact: true }).click();
     await expect(page.getByText("La remise du colis a été vérifiée.")).toBeVisible();
     expect((await change("IN_TRANSIT", "DELIVERED")).status()).toBe(409);
 

@@ -37,7 +37,7 @@ export default async function Page({ params: { companyId }, searchParams }: {
     </nav>
     <DashboardFilters key={JSON.stringify(scope)} path={path} stores={data.stores} scope={scope} />
     {error && <p className="management-error" role="alert">{error} Les indicateurs affichent les 30 derniers jours.</p>}
-    <p className="text-sm text-slate-300">
+    <p className="text-sm text-muted">
       Commandes reçues du <time dateTime={scope.from}>{formatDay.format(new Date(scope.from))}</time> au{" "}
       <time dateTime={scope.to}>{formatDay.format(new Date(scope.to))}</time> · États actuels
     </p>
@@ -48,13 +48,13 @@ export default async function Page({ params: { companyId }, searchParams }: {
           const value = raw === null ? "Non applicable" : typeof raw === "string" ? money(raw)
             : formatNumber.format(raw) + ("note" in metric ? " %" : "");
           return <Link key={metric.key} href={drilldown(home, scope, metric)} prefetch={false}
-            className="group flex min-w-0 flex-col gap-2 rounded-2xl border border-slate-700/80 bg-slate-900/90 p-3 !no-underline
-              hover:border-emerald-300/80 hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300 sm:p-5">
-            <span className="flex items-start justify-between gap-1 text-sm font-medium text-slate-300">
-              {metric.label}<span aria-hidden className="text-emerald-300">↗</span>
+            className="group flex min-w-0 flex-col gap-2 rounded-2xl border border-edge bg-panel p-3 !no-underline
+              hover:border-accent hover:bg-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:p-5">
+            <span className="flex items-start justify-between gap-1 text-sm font-medium text-muted">
+              {metric.label}<span aria-hidden className="text-accent">↗</span>
             </span>
-            <strong className="break-words text-xl tabular-nums text-white md:text-3xl">{value}</strong>
-            {"note" in metric && <span className="text-xs text-slate-400">{metric.note}</span>}
+            <strong className="break-words text-xl tabular-nums text-ink md:text-3xl">{value}</strong>
+            {"note" in metric && <span className="text-xs text-muted">{metric.note}</span>}
           </Link>;
         })}
       </section>

@@ -3,6 +3,7 @@ import { PrivateFrame } from "@/components/private-frame";
 import Link from "next/link";
 import { AccessError, privatePage } from "@/lib/auth/access";
 import { platformOverview } from "@/services/platform-overview";
+import { StatusBadge } from "@/components/ui/status-badge";
 
 export const dynamic = "force-dynamic";
 const date = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone: "Europe/Paris" });
@@ -34,11 +35,11 @@ export default async function Administration({ searchParams }: { searchParams: R
     </form>
     <section className="management-section">
       <h2>Entreprises ({overview.hits})</h2>
-      {overview.companies.length === 0 ? <p>Aucune entreprise pour ces critères.</p> : <div className="finance-table"><table>
+      {overview.companies.length === 0 ? <p>Aucune entreprise pour ces critères.</p> : <div className="finance-table" role="region" aria-label="Tableau des entreprises" tabIndex={0}><table>
         <thead><tr><th>Entreprise</th><th>Créée le</th><th>Statut</th><th>Action</th></tr></thead>
         <tbody>{overview.companies.map((company) => <tr key={company.id}>
           <th scope="row">{company.name}</th><td><time dateTime={company.createdAt}>{date.format(new Date(company.createdAt))}</time></td>
-          <td>{company.status === "ACTIVE" ? "Active" : "Suspendue"}</td>
+          <td><StatusBadge status={company.status}>{company.status === "ACTIVE" ? "Active" : "Suspendue"}</StatusBadge></td>
           <td><CompanyStatusButton companyId={company.id} status={company.status} /></td>
         </tr>)}</tbody>
       </table></div>}

@@ -38,7 +38,7 @@ export default async function Page({ params: { companyId, orderId } }: { params:
     </section> : !order.delivered && <p>L’encaissement peut être enregistré après livraison.</p>}
     <section className="management-section">
       <h2>Historique des reversements</h2>
-      {order.payouts.length ? <div className="finance-table"><table>
+      {order.payouts.length ? <div className="finance-table" role="region" aria-label="Tableau des reversements" tabIndex={0}><table>
         <thead><tr><th>Référence</th><th>Date du reversement</th><th>Montant</th></tr></thead>
         <tbody>{order.payouts.map((payout) => <tr key={payout.id}>
           <th scope="row">{payout.reference}</th><td><time dateTime={payout.paidOn}>{payout.paidOn}</time></td><td>{payout.amount} MAD</td>

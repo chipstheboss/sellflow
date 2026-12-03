@@ -28,7 +28,7 @@ test("merchant manages stores, transporters, channel templates and team access",
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await context.addCookies([{ name: cookie, value: fixture.sessions.merchant, url: origin }]);
   const page = await context.newPage();
-  page.on("dialog", (dialog) => dialog.accept());
+  const confirm = () => page.getByRole("dialog").getByRole("button", { name: "Confirmer", exact: true }).click();
   try {
     await page.goto(origin + `/espace/${fixture.companyId}`);
     await page.getByRole("link", { name: "Gérer l’entreprise" }).click();
@@ -92,6 +92,7 @@ test("merchant manages stores, transporters, channel templates and team access",
     await page.getByRole("button", { name: "Envoyer l’invitation" }).click();
     await expect(page.getByText(fixture.email, { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Révoquer" }).click();
+    await confirm();
     await expect(page.getByText("Aucune invitation en attente.")).toBeVisible();
     const mailbox = process.env.SELLFLOW_MAILPIT_URL ?? "http://localhost:8025";
     const search = await request.get(`${mailbox}/api/v1/search?query=${encodeURIComponent("to:" + fixture.email)}`);
@@ -108,9 +109,11 @@ test("merchant manages stores, transporters, channel templates and team access",
     const agent = page.getByRole("listitem").filter({ hasText: "SellFlow auth test agent" });
     await agent.getByLabel("Rôle").selectOption("MERCHANT");
     await agent.getByRole("button", { name: "Modifier le rôle" }).click();
+    await confirm();
     await expect(agent.getByText("Rôle enregistré.")).toBeVisible();
     await expect.poll(async () => (await request.get(`${endpoint}/settings`, { headers: as("agent") })).status()).toBe(200);
     await agent.getByRole("button", { name: "Désactiver le membre" }).click();
+    await confirm();
     await expect(agent.getByText("Accès désactivé.")).toBeVisible();
     expect((await request.get(`${endpoint}/orders`, { headers: as("agent") })).status()).toBe(404);
     expect((await request.patch(`${other}/members/${agentId}`, {
@@ -119,6 +122,7 @@ test("merchant manages stores, transporters, channel templates and team access",
 
     await page.getByRole("link", { name: "Configurer Boutique fictive" }).click();
     await page.getByRole("button", { name: "Désactiver la boutique" }).click();
+    await confirm();
     await expect(page.getByText("Boutique désactivée.")).toBeVisible();
     await page.getByRole("link", { name: "Retour à la gestion de l’entreprise" }).click();
     await expect(page.getByText(/Désactivée · 2 commande/)).toBeVisible();

@@ -4,6 +4,7 @@ import { ResendMessage } from "@/components/message-actions";
 import { AccessError, privatePage, rolePath } from "@/lib/auth/access";
 import { messageChannels, messageErrors, messageKinds, messageStatuses } from "@/lib/messages";
 import { messageLog } from "@/services/message-log";
+import { StatusBadge } from "@/components/ui/status-badge";
 
 export const dynamic = "force-dynamic";
 const date = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" });
@@ -51,7 +52,7 @@ export default async function Page({ params: { companyId }, searchParams }: {
     {error && <p className="management-error" role="alert">{error}</p>}
     {journal && <section className="management-section">
       <h2>Messages ({journal.total})</h2>
-      {journal.messages.length ? <div className="finance-table"><table>
+      {journal.messages.length ? <div className="finance-table" role="region" aria-label="Tableau des messages" tabIndex={0}><table>
         <thead><tr><th>Commande et boutique</th><th>Canal et modèle</th><th>Destinataire</th><th>Date</th><th>État et référence</th><th>Renvoi</th></tr></thead>
         <tbody>{journal.messages.map((message) => <tr key={message.id}>
           <th scope="row"><Link href={`${home}/commandes/${message.orderId}`}>{message.reference}</Link><p>{message.storeName}</p></th>
@@ -59,7 +60,7 @@ export default async function Page({ params: { companyId }, searchParams }: {
           <td>{message.recipientMasked}</td>
           <td><time dateTime={message.createdAt.toISOString()}>{date.format(message.createdAt)}</time>
             {message.sentAt && <p>Envoyé {date.format(message.sentAt)}</p>}</td>
-          <td><strong>{messageStatuses[message.status]}</strong>
+          <td><StatusBadge status={message.status}>{messageStatuses[message.status]}</StatusBadge>
             {message.errorCode && <p>{messageErrors[message.errorCode] ?? "Erreur d’envoi"}</p>}
             {message.providerReference && <p>Réf. masquée {message.providerReference}</p>}</td>
           <td>{message.resendStatus ? <span role="status">{resendLabels[message.resendStatus]}</span> : message.canResend

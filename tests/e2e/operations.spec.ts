@@ -103,11 +103,10 @@ test("merchants manage private notifications and safe resends; only admins suspe
     await expect(page.getByRole("heading", { name: "Journal des messages" })).toBeVisible();
     const emailRow = page.getByRole("row").filter({ hasText: "Destinataire absent ou invalide" });
     await expect(emailRow).toBeVisible();
-    page.once("dialog", async (dialog) => {
-      expect(dialog.message()).toContain("doublon");
-      await dialog.accept();
-    });
     await emailRow.getByRole("button", { name: "Renvoyer le message" }).click();
+    const confirmation = page.getByRole("dialog");
+    await expect(confirmation).toContainText("doublon");
+    await confirmation.getByRole("button", { name: "Confirmer", exact: true }).click();
     await expect.poll(async () => (await statuses(purchase.id)).filter((message) => message.channel === "EMAIL" && message.status === "SENT").length)
       .toBe(1);
     const delivered = (await statuses(purchase.id)).find((message) => message.channel === "EMAIL" && message.status === "SENT")!;
@@ -120,8 +119,8 @@ test("merchants manage private notifications and safe resends; only admins suspe
     await expect(adminPage.getByRole("heading", { name: "Espaces inscrits" })).toBeVisible();
     const row = adminPage.getByRole("row").filter({ hasText: companyName });
     await expect(row).toBeVisible();
-    adminPage.once("dialog", (dialog) => dialog.accept());
     await row.getByRole("button", { name: "Suspendre" }).click();
+    await adminPage.getByRole("dialog").getByRole("button", { name: "Confirmer", exact: true }).click();
     await expect(row.getByRole("button", { name: "Réactiver" })).toBeVisible();
     for (const endpoint of [journal, center, `${api}/orders`]) expect((await request.get(endpoint, { headers: role() })).status()).toBe(404);
     expect((await request.post(`${api}/orders`, { headers: role(), data: body })).status()).toBe(404);
@@ -129,8 +128,8 @@ test("merchants manage private notifications and safe resends; only admins suspe
     expect(overview.hits).toBe(1);
     expect(overview.suspended).toBeGreaterThanOrEqual(1);
     expect(overview.companies).toEqual([{ id: companyId, name: companyName, status: "SUSPENDED", createdAt: expect.any(String) }]);
-    adminPage.once("dialog", (dialog) => dialog.accept());
     await row.getByRole("button", { name: "Réactiver" }).click();
+    await adminPage.getByRole("dialog").getByRole("button", { name: "Confirmer", exact: true }).click();
     await expect(row.getByRole("button", { name: "Suspendre" })).toBeVisible();
     expect((await request.get(journal, { headers: role() })).ok()).toBe(true);
     const readAll = await request.patch(center, { headers: role("invitee"), data: { all: true } });

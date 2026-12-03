@@ -35,10 +35,10 @@ export default async function Page({ params: { companyId }, searchParams }: {
       {center.items.length === 0 ? <p>{unreadOnly ? "Aucune notification non lue." : "Aucune notification pour cet espace."}</p> : <ul className="space-list">
         {center.items.map((item) => <li key={item.id}>
           <div>
-            <p><strong>{notificationLabels[item.type]}</strong>{!item.readAt && <span className="ml-2 text-emerald-300">Non lue</span>}</p>
+            <p><strong>{notificationLabels[item.type]}</strong>{!item.readAt && <span className="ml-2 text-accent">Non lue</span>}</p>
             <Link href={item.type === "MESSAGE_FAILED" ? `${home}/messages?order=${encodeURIComponent(item.order.id)}`
               : `${home}/commandes/${item.order.id}`}>{item.order.reference}</Link>
-            <p className="text-sm text-slate-400"><time dateTime={item.createdAt.toISOString()}>{date.format(item.createdAt)}</time></p>
+            <p className="text-sm text-muted"><time dateTime={item.createdAt.toISOString()}>{date.format(item.createdAt)}</time></p>
           </div>
           {!item.readAt && <MarkRead api={api} id={item.id} />}
         </li>)}

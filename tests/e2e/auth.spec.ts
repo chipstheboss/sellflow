@@ -94,6 +94,7 @@ test("verified database sessions enforce role, tenant, assignment and invitation
     await context.addCookies([{ name: cookieName, value: fixture.sessions.merchant, url: url.origin }]);
     const page = await context.newPage();
     await page.goto(url.origin + `/espace/${fixture.companyId}`);
+    await page.locator('summary[aria-label="Profil"]').click();
     await page.getByRole("button", { name: "Se déconnecter" }).click();
     await expect(page).toHaveURL(url.origin + "/connexion");
     expect((await request.get(`${base}/orders`, { headers: auth("merchant") })).status()).toBe(401);

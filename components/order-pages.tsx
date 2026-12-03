@@ -8,6 +8,7 @@ import { orderDetails, orderList, orderOptions } from "@/services/order-access";
 import { codLabels, confirmationLabels, deliveryLabels } from "@/lib/orders/rules";
 import { shipmentPanel } from "@/services/shipping";
 import { ShippingPanel } from "./shipping-panel";
+import { StatusBadge } from "./ui/status-badge";
 
 type Query = Record<string, string | string[] | undefined>;
 const historyLabels = {
@@ -43,23 +44,24 @@ export async function OrdersListPage({ companyId, role, query }: { companyId: st
   const { orders, page, pages, total } = result;
   const agents = Object.fromEntries(options.agents.map((agent) => [agent.id, agent.name ?? agent.email ?? "Agent"]));
   const pageUrl = (number: number) => `${path}?${new URLSearchParams({ ...filters, page: String(number) })}`;
-  const rows = <ul className="space-list">
-    {orders.map((order) => <li key={order.id} className="order-row">
-      <div>
-        {merchant && <label className="management-check"><input type="checkbox" name="orders" value={order.id}
-          aria-label={`Sélectionner ${order.reference}`} />Sélectionner</label>}
-        <Link href={`${path}/${order.id}`}>{order.reference}</Link>
-        <p>{order.customer.name} · {order.shippingCity} · {order.store.name}</p>
-        <p>{date.format(order.createdAt)} · {order.codAmount.toFixed(2)} MAD</p>
-        {merchant && <p>{order.assignedToMembershipId ? agents[order.assignedToMembershipId] ?? "Membre indisponible" : "Non affectée"}</p>}
-      </div>
-      <div className="order-statuses">
-        <span>Confirmation · {confirmationLabels[order.confirmationStatus]}</span>
-        <span>Livraison · {deliveryLabels[order.deliveryStatus]}</span>
-        {merchant && <span>COD · {codLabels[order.codStatus]}</span>}
-      </div>
-    </li>)}
-  </ul>;
+  const rows = <div className="finance-table" role="region" aria-label="Tableau des commandes" tabIndex={0}><table>
+    <thead><tr>{merchant && <th scope="col">Choix</th>}<th scope="col">Commande</th><th scope="col">Client et boutique</th>
+      <th scope="col">Montant</th><th scope="col">Confirmation</th><th scope="col">Livraison</th>
+      {merchant && <><th scope="col">Paiement COD</th><th scope="col">Agent</th></>}
+    </tr></thead>
+    <tbody>{orders.map((order) => <tr key={order.id}>
+      {merchant && <td><input type="checkbox" name="orders" value={order.id} aria-label={`Sélectionner ${order.reference}`} /></td>}
+      <th scope="row"><Link href={`${path}/${order.id}`}>{order.reference}</Link><p>{date.format(order.createdAt)}</p></th>
+      <td>{order.customer.name}<p>{order.shippingCity} · {order.store.name}</p></td>
+      <td className="tabular-nums">{order.codAmount.toFixed(2)} MAD</td>
+      <td><StatusBadge status={order.confirmationStatus}>{confirmationLabels[order.confirmationStatus]}</StatusBadge></td>
+      <td><StatusBadge status={order.deliveryStatus}>{deliveryLabels[order.deliveryStatus]}</StatusBadge></td>
+      {merchant && <>
+        <td><StatusBadge status={order.codStatus}>{codLabels[order.codStatus]}</StatusBadge></td>
+        <td>{order.assignedToMembershipId ? agents[order.assignedToMembershipId] ?? "Membre indisponible" : "Non affectée"}</td>
+      </>}
+    </tr>)}</tbody>
+  </table></div>;
   return <PrivateFrame title={merchant ? "Commandes COD" : "Mes commandes affectées"}>
     <nav className="management-actions" aria-label="Navigation des commandes">
       <Link href={home}>Retour à l’espace</Link>
@@ -125,9 +127,9 @@ export async function OrderDetailPage({ companyId, orderId, role, created }: {
       <p>{order.store.name} · {date.format(order.createdAt)} · {order.source === "CSV" ? "Import CSV" : "Saisie manuelle"}</p>
       {order.externalReference && <p>Référence externe · {order.externalReference}</p>}
       <ul className="order-statuses">
-        <li>Confirmation · {confirmationLabels[order.confirmationStatus]}</li>
-        <li>Livraison · {deliveryLabels[order.deliveryStatus]}</li>
-        {role === "MERCHANT" && <li>COD · {codLabels[order.codStatus]}</li>}
+        <li><StatusBadge status={order.confirmationStatus}>Confirmation · {confirmationLabels[order.confirmationStatus]}</StatusBadge></li>
+        <li><StatusBadge status={order.deliveryStatus}>Livraison · {deliveryLabels[order.deliveryStatus]}</StatusBadge></li>
+        {role === "MERCHANT" && <li><StatusBadge status={order.codStatus}>COD · {codLabels[order.codStatus]}</StatusBadge></li>}
       </ul>
       <p><strong>{order.codAmount.toFixed(2)} MAD</strong> à encaisser</p>
     </section>

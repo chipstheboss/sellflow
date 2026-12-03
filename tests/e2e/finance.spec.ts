@@ -65,8 +65,8 @@ test("records 249 MAD, pays 100 then 149, and guards concurrent and unauthorized
     await page.goto(`${origin}${workspace}/${first.id}`);
     await expect(page.getByRole("heading", { name: "Non encaissé" })).toBeVisible();
     await expect(page.getByLabel("Montant (MAD)")).toHaveValue("249.00");
-    page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Enregistrer l’encaissement" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Confirmer", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Encaissé", exact: true })).toBeVisible();
     expect((await collect(first.id)).status()).toBe(409);
     for (const amount of ["0", "-1", "0.001"]) expect((await payout(first.id, amount, "INVALIDE")).status()).toBe(400);
@@ -74,8 +74,8 @@ test("records 249 MAD, pays 100 then 149, and guards concurrent and unauthorized
 
     await page.getByLabel("Montant (MAD)").fill("100,00");
     await page.getByLabel("Référence du reversement").fill("REV-100");
-    page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Enregistrer le reversement" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Confirmer", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Partiellement reversé" })).toBeVisible();
     await expect(page.getByLabel("Montant (MAD)")).toHaveValue("149.00");
     const partial = await (await request.get(`${finance}/${first.id}`, { headers: auth() })).json();

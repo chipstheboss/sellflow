@@ -25,26 +25,26 @@ export function DashboardFilters({ path, scope, stores }: {
     startTransition(() => router.push(`${path}?${query}`, { scroll: false }));
   }
 
-  return <form className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-700/70 bg-slate-900/70 p-4"
+  return <form className="flex flex-wrap items-end gap-3 rounded-2xl border border-edge bg-panel p-4"
     onSubmit={submit} aria-label="Filtres du tableau de bord" aria-busy={pending}>
-    <label className="grid gap-1 text-sm text-slate-300">Boutique
-      <select name="store" defaultValue={scope.store} className="rounded-lg border border-slate-600 bg-slate-950 p-2 text-slate-100">
+    <label className="grid gap-1 text-sm text-muted">Boutique
+      <select name="store" defaultValue={scope.store} className="rounded-lg border border-edge bg-canvas p-2 text-ink">
         <option value="">Toutes les boutiques</option>
         {stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
       </select>
     </label>
-    <label className="grid gap-1 text-sm text-slate-300">Période
+    <label className="grid gap-1 text-sm text-muted">Période
       <select name="period" value={period} onChange={(event) => setPeriod(event.target.value)}
-        className="rounded-lg border border-slate-600 bg-slate-950 p-2 text-slate-100">
+        className="rounded-lg border border-edge bg-canvas p-2 text-ink">
         {Object.entries(dashboardPeriods).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select>
     </label>
     {period === "custom" && <>
-      <label className="grid gap-1 text-sm text-slate-300">Du
-        <input type="date" name="from" defaultValue={scope.from} max={scope.today} required className="rounded-lg border border-slate-600 bg-slate-950 p-2 text-white" />
+      <label className="grid gap-1 text-sm text-muted">Du
+        <input type="date" name="from" defaultValue={scope.from} max={scope.today} required className="rounded-lg border border-edge bg-canvas p-2 text-ink" />
       </label>
-      <label className="grid gap-1 text-sm text-slate-300">Au
-        <input type="date" name="to" defaultValue={scope.to} max={scope.today} required className="rounded-lg border border-slate-600 bg-slate-950 p-2 text-white" />
+      <label className="grid gap-1 text-sm text-muted">Au
+        <input type="date" name="to" defaultValue={scope.to} max={scope.today} required className="rounded-lg border border-edge bg-canvas p-2 text-ink" />
       </label>
     </>}
     <button className="primary-button" disabled={pending}>{pending ? "Actualisation…" : "Appliquer les filtres"}</button>

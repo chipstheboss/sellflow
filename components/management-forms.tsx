@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirmation } from "./ui/confirmation";
+
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -125,10 +127,11 @@ export function StoreForm({ apiBase, pageBase, profile }: { apiBase: string; pag
 }
 
 export function ToggleStore({ endpoint, active }: { endpoint: string; active: boolean }) {
+  const confirm = useConfirmation();
   const { save, feedback, busy } = useSave();
   return <div className="management-actions">
-    <button className="secondary-button" type="button" disabled={busy} onClick={() => {
-      if (!window.confirm(active ? "Désactiver cette boutique ? Ses commandes existantes resteront consultables." : "Réactiver cette boutique ?")) return;
+    <button className="secondary-button" type="button" disabled={busy} onClick={async () => {
+      if (!await confirm(active ? "Désactiver cette boutique ? Ses commandes existantes resteront consultables." : "Réactiver cette boutique ?")) return;
       void save(endpoint, "PATCH", { active: !active }, active ? "Boutique désactivée." : "Boutique réactivée.");
     }}>{active ? "Désactiver la boutique" : "Réactiver la boutique"}</button>
     <FeedbackMessage feedback={feedback} />
@@ -139,6 +142,7 @@ type Carrier = { id: string; name: string; websiteUrl: string | null; trackingUr
 export function CarrierEditor({ endpoint, carrier }: { endpoint: string; carrier?: Carrier }) {
   const { save, feedback, busy } = useSave();
   const address = carrier ? `${endpoint}/${carrier.id}` : endpoint;
+  const confirm = useConfirmation();
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     await save(address, carrier ? "PATCH" : "POST", Object.fromEntries(new FormData(event.currentTarget)),
@@ -154,8 +158,8 @@ export function CarrierEditor({ endpoint, carrier }: { endpoint: string; carrier
     </div>
     <div className="management-actions">
       <button className="primary-button" disabled={busy}>{carrier ? "Enregistrer le transporteur" : "Ajouter un transporteur"}</button>
-      {carrier && <button className="secondary-button" type="button" disabled={busy} onClick={() => {
-        if (!window.confirm(carrier.active ? "Désactiver ce transporteur ?" : "Réactiver ce transporteur ?")) return;
+      {carrier && <button className="secondary-button" type="button" disabled={busy} onClick={async () => {
+        if (!await confirm(carrier.active ? "Désactiver ce transporteur ?" : "Réactiver ce transporteur ?")) return;
         void save(address, "PATCH", { active: !carrier.active }, carrier.active ? "Transporteur désactivé." : "Transporteur réactivé.");
       }}>{carrier.active ? "Désactiver le transporteur" : "Réactiver le transporteur"}</button>}
     </div>
@@ -186,11 +190,12 @@ export function TemplateEditor({ endpoint, channel, kind, template }: {
 
 type Member = { id: string; role: "AGENT" | "MERCHANT"; active: boolean };
 export function MemberEditor({ endpoint, member }: { endpoint: string; member: Member }) {
+  const confirm = useConfirmation();
   const { save, busy, feedback } = useSave();
   const [role, setRole] = useState(member.role);
-  function updateRole(event: FormEvent<HTMLFormElement>) {
+  async function updateRole(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (role === member.role || !window.confirm("Modifier les permissions de ce membre ?")) return;
+    if (role === member.role || !await confirm("Modifier les permissions de ce membre ?")) return;
     void save(endpoint, "PATCH", { role }, "Rôle enregistré.");
   }
   return <form className="account-form" onSubmit={updateRole}>
@@ -199,8 +204,8 @@ export function MemberEditor({ endpoint, member }: { endpoint: string; member: M
     </select></label>
     <div className="management-actions">
       <button className="secondary-button" disabled={busy || role === member.role}>Modifier le rôle</button>
-      <button className="secondary-button" type="button" disabled={busy} onClick={() => {
-        if (!window.confirm(member.active ? "Désactiver l’accès de ce membre ? Son historique sera conservé." : "Réactiver l’accès de ce membre ?")) return;
+      <button className="secondary-button" type="button" disabled={busy} onClick={async () => {
+        if (!await confirm(member.active ? "Désactiver l’accès de ce membre ? Son historique sera conservé." : "Réactiver l’accès de ce membre ?")) return;
         void save(endpoint, "PATCH", { active: !member.active },
           member.active ? "Accès désactivé." : "Accès réactivé.");
       }}>{member.active ? "Désactiver le membre" : "Réactiver le membre"}</button>
@@ -210,10 +215,11 @@ export function MemberEditor({ endpoint, member }: { endpoint: string; member: M
 }
 
 export function RevokeInvitation({ endpoint }: { endpoint: string }) {
+  const confirm = useConfirmation();
   const { save, busy, feedback } = useSave();
   return <div className="management-actions">
-    <button className="secondary-button" disabled={busy} onClick={() => {
-      if (window.confirm("Révoquer cette invitation ? Le lien ne pourra plus être accepté.")) {
+    <button className="secondary-button" disabled={busy} onClick={async () => {
+      if (await confirm("Révoquer cette invitation ? Le lien ne pourra plus être accepté.")) {
         void save(endpoint, "DELETE", {}, "Invitation révoquée.");
       }
     }}>Révoquer</button>

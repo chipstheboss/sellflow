@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirmation } from "./ui/confirmation";
+
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -107,6 +109,7 @@ export function AcceptInvitation({ email }: { email: string | null }) {
 }
 
 export function CompanyStatusButton({ companyId, status }: { companyId: string; status: "ACTIVE" | "SUSPENDED" }) {
+  const confirm = useConfirmation();
   const router = useRouter();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -114,7 +117,7 @@ export function CompanyStatusButton({ companyId, status }: { companyId: string; 
   return (
     <div>
       <button className="secondary-button" disabled={busy} onClick={async () => {
-        if (!window.confirm(target === "SUSPENDED"
+        if (!await confirm(target === "SUSPENDED"
           ? "Suspendre cet espace ? Ses opérations seront bloquées et ses tâches seront reportées."
           : "Réactiver cet espace et reprendre ses tâches ?")) return;
         setBusy(true);

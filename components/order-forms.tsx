@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirmation } from "./ui/confirmation";
+
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { submitJson } from "@/lib/client/json";
@@ -124,11 +126,12 @@ export function AssignmentForm({ api, agents, selected, children, orderId }: {
 }
 
 export function DecisionForm({ api, pending }: { api: string; pending: boolean }) {
+  const confirm = useConfirmation();
   const { run, busy, notice } = useOrderAction();
-  return <form className="account-form management-form" onSubmit={(event) => {
+  return <form className="account-form management-form" onSubmit={async (event) => {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.currentTarget));
-    if (window.confirm("Enregistrer cette décision d’appel ?")) void run(api, "POST", data, "Décision enregistrée.");
+    if (await confirm("Enregistrer cette décision d’appel ?")) void run(api, "POST", data, "Décision enregistrée.");
   }}>
     <label>Décision <select name="status" required>
       <option value="CONFIRMED">Confirmée</option><option value="CANCELLED">Annulée</option>

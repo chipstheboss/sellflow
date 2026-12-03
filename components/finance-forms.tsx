@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirmation } from "./ui/confirmation";
+
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { submitJson } from "@/lib/client/json";
@@ -8,6 +10,7 @@ export function FinanceForm({ endpoint, collection, initialAmount, today, minDat
   endpoint: string; collection: boolean; initialAmount: string; today: string; minDate?: string;
 }) {
   const router = useRouter();
+  const confirm = useConfirmation();
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -19,7 +22,7 @@ export function FinanceForm({ endpoint, collection, initialAmount, today, minDat
     const form = event.currentTarget;
     const data = Object.fromEntries(new FormData(form));
     const prompt = collection ? "Enregistrer définitivement cet encaissement ?" : "Enregistrer définitivement ce reversement ?";
-    if (!window.confirm(prompt)) return;
+    if (!await confirm(prompt)) return;
     pending.current = true;
     setBusy(true);
     setError("");

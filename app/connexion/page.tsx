@@ -4,6 +4,8 @@ import { GoogleButton } from "@/components/auth-controls";
 import { getActor } from "@/lib/auth/access";
 import { googleConfigured } from "@/lib/auth/options";
 import { safeNextPath } from "@/lib/auth/paths";
+import { Brand } from "@/components/ui/brand";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +17,7 @@ export default async function SignIn({ searchParams }: { searchParams: { next?: 
   return (
     <main className="auth-layout">
       <section className="auth-panel">
-        <Link className="brand-lockup" href="/"><span className="brand-mark">S</span>SellFlow</Link>
+        <div className="management-actions management-between"><Brand /><ThemeToggle /></div>
         <div className="auth-main">
           <h1>Bienvenue sur SellFlow</h1>
           <p>Connectez-vous pour accéder à votre espace de travail.</p>

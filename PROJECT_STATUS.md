@@ -1,5 +1,13 @@
 # État du projet
 
+## 3 décembre 2026 — Refonte de l’interface
+
+- Nouvelle page d’accueil et identité bleu nuit, blanc et émeraude. Navigation par rôle, barre latérale rétractable, menu mobile, recherche contextuelle, notifications et menu de profil. Thèmes clair et sombre persistants, avec préférence système au premier accès.
+- Styles et composants partagés pour les tableaux, formulaires, badges, KPI, confirmations et squelettes. Écrans d’accès refusé et de page introuvable. Les composants communs disposent d’un catalogue français et respectent la réduction des mouvements demandée par le système.
+- Vérifications réussies avec `docker compose up --build --no-deps --wait web`, `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd test` (28 tests) et Playwright (12 parcours métier et 4 tests d’interface). La recette a parcouru 28 routes à chacune des largeurs 360, 768 et 1 440 px. Les contrôles Axe A/AA sur ordinateur, la navigation au clavier, la recherche, les thèmes, le focus des dialogues et le chargement de l’image ont passé.
+
+[Guide de l’interface et recette](docs/interface.md)
+
 ## 3 décembre 2026 — F9 et F10, notifications, journal et administration
 
 - Centre privé et compteur de non-lues par commerçant. Lecture individuelle ou groupée. Les notifications couvrent la confirmation, l’annulation, la clôture sans réponse et les envois en échec ou incertains.

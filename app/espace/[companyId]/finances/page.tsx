@@ -3,6 +3,7 @@ import { PrivateFrame } from "@/components/private-frame";
 import { AccessError, privatePage, rolePath } from "@/lib/auth/access";
 import { financialLabels, financialMeasures } from "@/lib/finance";
 import { financeList } from "@/services/finance";
+import { StatusBadge } from "@/components/ui/status-badge";
 
 export const dynamic = "force-dynamic";
 
@@ -57,11 +58,11 @@ export default async function Page({ params: { companyId }, searchParams }: {
           <h2>Commandes ({listing.total})</h2>
           <a href={`/api/companies/${encodeURIComponent(companyId)}/finance/export?${query}`}>Exporter le CSV</a>
         </div>
-        {listing.orders.length ? <div className="finance-table"><table>
+        {listing.orders.length ? <div className="finance-table" role="region" aria-label="Tableau des finances" tabIndex={0}><table>
           <thead><tr><th>Commande</th><th>Boutique</th><th>Créée le</th><th>Statut</th><th>Attendu</th><th>Encaissé</th><th>Reversé</th><th>Solde</th></tr></thead>
           <tbody>{listing.orders.map((order) => <tr key={order.id}>
             <th scope="row"><Link href={`${path}/${order.id}`}>{order.reference}</Link></th>
-            <td>{order.store}</td><td>{order.createdOn}</td><td>{financialLabels[order.status]}</td>
+            <td>{order.store}</td><td>{order.createdOn}</td><td><StatusBadge status={order.status}>{financialLabels[order.status]}</StatusBadge></td>
             <td>{order.expected} MAD</td><td>{order.collected === null ? "—" : `${order.collected} MAD`}</td>
             <td>{order.paidOut} MAD</td><td>{order.remaining} MAD</td>
           </tr>)}</tbody>

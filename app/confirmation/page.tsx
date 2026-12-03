@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { PublicConfirmation } from "@/components/public-confirmation";
+import { Brand } from "@/components/ui/brand";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 export const metadata: Metadata = {
   title: "Confirmation de commande · SellFlow",
@@ -9,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function ConfirmationPage() {
   return <main className="confirmation-page">
-    <div className="brand-lockup"><span className="brand-mark">S</span>SellFlow</div>
+    <div className="management-actions management-between"><Brand /><ThemeToggle /></div>
     <PublicConfirmation />
   </main>;
 }
