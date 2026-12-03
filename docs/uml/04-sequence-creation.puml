@@ -1,0 +1,27 @@
+@startuml
+title SellFlow — Création d’une commande
+
+actor "Commerçant" as C
+participant "Interface de saisie" as Vue
+participant "API / Service commandes" as Web
+database "PostgreSQL" as PG
+
+C -> Vue : Saisir coordonnées, articles et montant COD
+Vue -> Web : Créer la commande pour la boutique choisie
+Web -> PG : Vérifier la session et l'adhésion à l'espace
+group Transaction limitée à l'entreprise
+  Web -> Web : Valider les champs et le rôle commerçant
+  Web -> PG : Vérifier la boutique active et verrouiller la référence externe
+  alt Référence disponible et données valides
+    Web -> PG : Enregistrer le client, la commande et les lignes
+    Web -> PG : Inscrire l'événement de création
+    Web -> PG : Enregistrer les intentions des règles actives
+    Web -> PG : Valider la transaction
+    Web --> Vue : Référence et lien vers la fiche
+  else Contrôle refusé
+    Web -> PG : Annuler la transaction
+    Web --> Vue : Erreur de saisie ou référence déjà utilisée
+  end
+end
+Vue --> C : Afficher le résultat
+@enduml

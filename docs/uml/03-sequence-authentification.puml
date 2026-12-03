@@ -1,0 +1,29 @@
+@startuml
+title SellFlow — Connexion Google
+
+actor "Utilisateur" as U
+participant "Navigateur" as B
+participant "SellFlow / NextAuth" as Web
+participant "Google OpenID Connect" as Google
+database "PostgreSQL\nIdentité et adhésions" as PG
+
+U -> B : Choisir « Continuer avec Google »
+B -> Web : Initier la connexion
+Web --> B : Redirection OAuth avec state, nonce et PKCE
+B -> Google : Ouvrir la page d'autorisation
+U -> Google : S'identifier et autoriser
+Google --> B : Redirection vers le callback SellFlow
+B -> Web : Présenter le code d'autorisation
+Web -> Google : Échanger le code avec le vérificateur PKCE
+Google --> Web : Retour d'identité
+Web -> Web : Vérifier state, nonce et e-mail vérifié
+alt Identité acceptée
+  Web -> PG : Lier le compte Google et créer une session
+  Web --> B : Cookie de session et redirection vers l'accueil
+  B -> Web : Ouvrir l'accueil authentifié
+  Web -> PG : Lire la session et les adhésions
+  Web --> B : Espace, sélecteur, démarrage ou administration
+else Connexion refusée
+  Web --> B : Revenir à l'écran de connexion
+end
+@enduml

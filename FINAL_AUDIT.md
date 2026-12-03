@@ -1,6 +1,6 @@
 # Audit V1 SellFlow
 
-**État au 3 décembre 2026** · Prompt 14 validé dans l’environnement local. Les vérifications de l’hébergement restent à réaliser lors du déploiement.
+**État au 3 décembre 2026** · Prompts 14 et 15 validés dans l’environnement local. Les vérifications de l’hébergement restent à réaliser lors du déploiement.
 
 La recette porte sur la branche `finalisation-sellflow`, à partir du commit `a85fcf3`. L’application, le worker, PostgreSQL 16, Redis 7 et Mailpit ont démarré sous Docker Desktop sur Windows. Les résultats et les limites des mesures sont détaillés dans [TEST_REPORT.md](TEST_REPORT.md).
 
@@ -31,4 +31,11 @@ Les scénarios d’intégrité et d’accès couvrent R01–R03, R06 et R08. Les
 
 La version Next.js 16 fonctionne dans l’instance locale Batistar. La demande de connexion renvoie vers Google et le tableau de bord s’ouvre toujours avec la session existante. Les deux commandes fictives et les montants du scénario de démo sont conservés.
 
-Avant de publier, vérifier sur l’environnement déployé le callback Google HTTPS, les secrets d’exécution et la procédure de sauvegarde et de restauration. Le prompt 15 couvre la documentation de soutenance et la démo. Le prompt 16 couvre les intégrations V2.
+## Documentation et recette de soutenance
+
+- Le [README](README.md) a servi à recréer une stack à partir d’un clone local propre sous Windows sur deux ports distincts. Les 11 migrations se sont appliquées, le service `db` est sorti avec le code 0 et le web, Mailpit et le diagnostic du worker ont répondu.
+- Deux exécutions du seed ont laissé six commandes et deux entreprises fictives. L’archive PostgreSQL restaurée dans une base distincte contenait les mêmes migrations, commandes, montants, reversements, événements d’historique et politiques d’isolation. La reprise après `docker compose down` a conservé les données. Voir le [guide de sauvegarde et de restauration](docs/sauvegarde-restauration.md).
+- Six tests Playwright ciblés ont repassé sur la stack de recette avec Edge et des sessions jetables. Ils couvrent l’accueil, l’accès par rôle, la confirmation via Mailpit ou SMS simulé et le scénario COD à 249 MAD. Le véritable échange Google reste celui de la recette Batistar.
+- Les onze [diagrammes PlantUML](docs/uml/README.md) ont été rendus en SVG. Le [guide de démo](DEMO_GUIDE.md) déroule le cas COD en dix minutes. Les [questions de soutenance](PRESENTATION_QA.md) couvrent le produit, l’architecture et les résultats.
+
+Avant de publier, vérifier sur l’environnement déployé le callback Google HTTPS, les secrets d’exécution et la procédure de sauvegarde et de restauration. Le prompt 16 couvre les intégrations V2.

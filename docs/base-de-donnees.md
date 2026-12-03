@@ -48,12 +48,12 @@ erDiagram
 | F1, F2, F10 | Identités globales et sessions compatibles NextAuth, rôle d’espace dans Membership, administrateur sur User, invitations à empreinte, boutiques MAD et paramètres de confirmation. |
 | F3 | Commandes, clients, lignes, historique et imports. Référence interne unique dans l’espace, référence externe unique par boutique si fournie. Une ligne CSV est identifiée par lot et numéro. Les index couvrent les recherches par date, montant, client, agent et statuts. |
 | F4, F5, F9 | Jetons SHA-256, dates et empreintes uniques, modèles par canal et usage. Journal masqué, clé d’envoi, relance unique par commande et canal, exécutions uniques par règle, commande et déclencheur. Les notifications sont dédupliquées par destinataire. |
-| F6 | Un colis par commande, suivi unique pour le transporteur de la boutique. Un déclencheur vérifie la confirmation et la présence d’au moins une ligne à la création du colis. |
+| F6 | Un colis par commande, suivi unique pour le transporteur de la boutique. Un déclencheur vérifie la confirmation et la complétude de la commande à la création du colis. La vue d’éligibilité est aussi utilisée par la liste de préparation. |
 | F7 | Collecte après livraison. Le registre des reversements est en ajout seul. Un déclencheur verrouille la commande par mise à jour conditionnelle et rejette tout dépassement, même en concurrence. Le total reversé et le statut COD sont dérivés et protégés en écriture pour le rôle applicatif. |
-| F8 | Trois colonnes indépendantes sur Order pour la confirmation, la livraison et le COD. Les agrégats utiliseront la date de création pour la cohorte et les états courants. |
-| F5, F10 | BackgroundJob conserve la cible, l’idempotence, l’échéance, les tentatives et l’expiration du bail. Les index permettent le balayage par état/échéance et état/bail. Le futur worker devra réconcilier ces intentions avec Bull. |
+| F8 | Trois colonnes indépendantes sur Order pour la confirmation, la livraison et le COD. Les agrégats utilisent la date de création pour la cohorte et les états courants. |
+| F5, F10 | BackgroundJob conserve la cible, l’idempotence, l’échéance, les tentatives et l’expiration du bail. Les index permettent le balayage par état/échéance et état/bail. Le worker réconcilie ces intentions avec Bull. |
 
-Les services métier resteront responsables des transitions R04/R09, de la validation complète des coordonnées et des lignes à la saisie, des permissions par rôle, de la sélection d’un agent actif, de la création d’historique lors de chaque action et de la coordination entre la décision, la consommation du jeton et les jobs restants.
+Les services métier sont responsables des transitions R04/R09, de la validation complète des coordonnées et des lignes à la saisie, des permissions par rôle, de la sélection d’un agent actif, de la création d’historique lors de chaque action et de la coordination entre la décision, la consommation du jeton et les jobs restants.
 
 ### Isolation
 
@@ -73,7 +73,7 @@ docker compose run --rm db npm run db:status
 docker compose run --rm db npm run db:seed
 ```
 
-Le service ponctuel `db` applique les migrations et provisionne le login applicatif avant le démarrage du web et du worker. L’administrateur de migration doit pouvoir créer les rôles PostgreSQL. Le seed est explicite et idempotent. Il peuple Boutique Nour et Atelier Rif avec des données fictives, dont une commande de 249 MAD entièrement reversée et une de 179,90 MAD partiellement reversée. Les comptes Google et les sessions sont créés par le futur flux OAuth.
+Le service ponctuel `db` applique les migrations et provisionne les rôles applicatifs avant le démarrage du web et du worker. L’administrateur de migration doit pouvoir créer les rôles PostgreSQL. Le seed est explicite et idempotent. Il peuple Boutique Nour et Atelier Rif avec des données fictives, dont une commande de 249 MAD entièrement reversée et une de 179,90 MAD partiellement reversée. Les comptes Google et les sessions sont créés lors de l’authentification Google.
 
 ## Recette d’intégrité PostgreSQL
 

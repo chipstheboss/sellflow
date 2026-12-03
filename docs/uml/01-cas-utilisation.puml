@@ -1,0 +1,45 @@
+@startuml
+title SellFlow — Cas d’utilisation
+
+left to right direction
+
+actor "Commerçant" as Commercant
+actor "Agent" as Agent
+actor "Client final" as Client
+actor "Administrateur de plateforme" as Admin
+actor "Google" as Google
+
+rectangle "SellFlow V1" {
+  usecase "Se connecter" as Connexion
+  usecase "Gérer boutiques et équipe" as Gestion
+  usecase "Saisir ou importer\ndes commandes" as Saisie
+  usecase "Affecter les commandes" as Affecter
+  usecase "Demander une confirmation" as Demande
+  usecase "Traiter les commandes affectées\net consigner un appel" as Appel
+  usecase "Confirmer ou annuler\ndepuis le lien reçu" as Decision
+  usecase "Enregistrer et suivre\nune expédition" as Livraison
+  usecase "Enregistrer encaissements\net reversements" as Finance
+  usecase "Consulter le tableau de bord,\nles notifications et le journal" as Pilotage
+  usecase "Suspendre ou réactiver\nun espace" as Espaces
+}
+
+Commercant -- Connexion
+Commercant -- Gestion
+Commercant -- Saisie
+Commercant -- Affecter
+Commercant -- Demande
+Commercant -- Livraison
+Commercant -- Finance
+Commercant -- Pilotage
+Agent -- Connexion
+Agent -- Appel
+Client -- Decision
+Connexion -- Google
+Admin -- Connexion
+Admin -- Espaces
+
+note bottom of Decision
+  Lien temporaire et validation en deux temps.
+  Le client n'a pas besoin de session.
+end note
+@enduml

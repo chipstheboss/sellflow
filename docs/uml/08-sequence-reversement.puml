@@ -1,0 +1,30 @@
+@startuml
+title SellFlow — Encaissement et reversement COD
+
+actor "Commerçant" as C
+participant "Interface Finances" as Vue
+participant "API / Service COD" as Web
+database "PostgreSQL" as PG
+
+C -> Vue : Saisir l'encaissement de 249 MAD
+Vue -> Web : Valider l'encaissement
+Web -> PG : Verrouiller la commande livrée, enregistrer et tracer la collecte
+Web --> Vue : Statut « Collecté », solde 249 MAD
+
+loop Chaque reversement reçu — 100 MAD puis 149 MAD
+  C -> Vue : Saisir montant, date et référence
+  Vue -> Web : Valider le reversement
+  group Transaction limitée à l'entreprise
+    Web -> PG : Verrouiller la commande et vérifier la collecte
+    alt Montant positif dans le solde et référence unique
+      Web -> PG : Inscrire le reversement
+      PG -> PG : Recalculer le cumul et le statut COD
+      Web -> PG : Tracer l'opération et valider la transaction
+      Web --> Vue : Afficher 149 MAD puis 0 MAD à recevoir
+    else Montant ou référence refusés
+      Web -> Web : Annuler l'opération
+      Web --> Vue : Afficher le motif
+    end
+  end
+end
+@enduml

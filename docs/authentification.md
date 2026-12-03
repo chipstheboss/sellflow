@@ -22,7 +22,7 @@ Cette commande exige un compte Google lié et vérifié. Le marqueur de platefor
 - Une session Google valide réoriente vers l’accueil d’administration, de commerçant ou d’agent. Plusieurs espaces, ou uniquement des accès inactifs, mènent au sélecteur. Un nouveau compte sans adhésion peut créer un espace une seule fois à partir de l’écran de démarrage.
 - Le commerçant peut envoyer une invitation par e-mail. Le lien expire après 72 heures et sa valeur brute est transportée dans le fragment de l’URL. Le navigateur la garde dans l’onglet pendant Google OAuth. Le serveur exige le compte Google vérifié correspondant et vérifie que l’espace est actif avant d’ajouter l’adhésion.
 - Chaque lecture commerçante passe par une transaction PostgreSQL limitée à l’entreprise après validation de l’adhésion. Pour un agent, la clause d’affectation est appliquée aux listes et aux fiches. Le login d’identité dispose de droits dédiés et d’un accès limité aux opérations globales du registre. Les API refusent à l’administrateur les commandes et clients même si une ancienne adhésion existe.
-- Les pages d’accueil, de connexion et de reprise d’invitation sont publiques. Le point de santé et les endpoints NextAuth restent accessibles à leur usage technique. L’acceptation, la création d’espace et les API métier exigent une session. Les mutations métier exigent l’origine SellFlow. Le client final n’a pas de compte. Le parcours de confirmation F4 sera livré séparément.
+- Les pages d’accueil, de connexion et de reprise d’invitation sont publiques. Le point de santé et les endpoints NextAuth restent accessibles à leur usage technique. L’acceptation, la création d’espace et les API métier exigent une session. Les mutations métier exigent l’origine SellFlow. Le client final n’a pas de compte. La [confirmation de commande](confirmation.md) utilise un lien temporaire.
 - La recette Mailpit utilise des adresses fictives. Pour une livraison externe, configurer le transport SMTP d’un environnement réel.
 
 ## Vérification locale sans Google
@@ -37,7 +37,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Création des données de test impossible.' }
 $fixture = $fixtureJson | ConvertFrom-Json
 $env:SELLFLOW_AUTH_TEST_FIXTURES = $fixtureJson
 try {
-    npm.cmd run test:e2e
+    npm.cmd run test:e2e -- tests/e2e/auth.spec.ts
     if ($LASTEXITCODE -ne 0) { throw 'Échec de Playwright.' }
 } finally {
     Remove-Item Env:SELLFLOW_AUTH_TEST_FIXTURES

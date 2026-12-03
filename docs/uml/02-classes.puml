@@ -1,0 +1,94 @@
+@startuml
+title SellFlow — Classes du domaine
+
+hide empty members
+hide stereotype
+hide circle
+
+package "Identité et organisation" {
+  class "Utilisateur" as Utilisateur <<User>> {
+    e-mail vérifié
+    administrateur de plateforme
+  }
+  class "Session" as Session {
+    expiration
+  }
+  class "Adhésion" as Adhesion <<Membership>> {
+    rôle
+    état actif
+  }
+  class "Entreprise" as Entreprise <<Company>> {
+    nom
+    état
+  }
+  class "Boutique" as Boutique <<Store>> {
+    nom
+    canaux actifs
+  }
+}
+
+package "Commandes et finances" {
+  class "Client" as Client <<Customer>> {
+    coordonnées
+  }
+  class "Commande" as Commande <<Order>> {
+    référence interne et externe
+    états de confirmation, livraison et COD
+    montants attendu, encaissé et reversé
+  }
+  class "Ligne de commande" as Ligne <<OrderItem>> {
+    libellé, quantité, prix unitaire
+  }
+  class "Événement d'historique" as Historique <<OrderHistory>> {
+    événement, auteur, date
+  }
+  class "Colis" as Colis <<Shipment>> {
+    suivi et date d'expédition
+  }
+  class "Transporteur" as Transporteur <<Carrier>>
+  class "Reversement" as Reversement <<Payout>> {
+    référence, montant, date
+  }
+}
+
+package "Confirmation et traitements" {
+  class "Jeton de confirmation" as Jeton <<ConfirmationToken>> {
+    empreinte, échéance, consommation
+  }
+  class "Entrée du journal de messages" as Message <<MessageLog>> {
+    canal, type, état
+  }
+  class "Règle d'automatisation" as Regle <<AutomationRule>> {
+    déclencheur, action, délai
+  }
+  class "Exécution d'une règle" as Execution <<AutomationExecution>> {
+    état, résultat
+  }
+  class "Tâche persistante" as Tache <<BackgroundJob>> {
+    type, état, échéance, bail
+  }
+}
+
+Utilisateur "1" -- "0..*" Session
+Utilisateur "1" -- "0..*" Adhesion
+Entreprise "1" -- "0..*" Adhesion
+Entreprise "1" -- "0..*" Boutique
+Entreprise "1" -- "0..*" Client
+Boutique "1" -- "0..*" Commande
+Client "1" -- "0..*" Commande
+Adhesion "0..1" -- "0..*" Commande : affectation
+Commande "1" *-- "1..*" Ligne
+Commande "1" -- "0..*" Historique
+Commande "1" -- "0..1" Colis
+Boutique "1" -- "0..*" Transporteur
+Transporteur "1" -- "0..*" Colis
+Commande "1" -- "0..*" Reversement
+Commande "1" -- "0..*" Jeton
+Commande "1" -- "0..*" Message
+Boutique "1" -- "0..*" Regle
+Regle "1" -- "0..*" Execution
+Commande "1" -- "0..*" Execution
+Commande "0..1" -- "0..*" Tache : tâche liée à une commande
+
+caption Vue métier. Le détail des clés et des associations figure dans le schéma Prisma.
+@enduml

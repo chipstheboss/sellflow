@@ -1,0 +1,44 @@
+@startuml
+title SellFlow — Déploiement local sous Docker Compose
+
+left to right direction
+
+node "Poste Windows" {
+  artifact "Navigateur" as Browser
+  node "Docker Desktop · conteneurs Linux" {
+    frame "Projet Compose SellFlow\nRéseau interne" {
+      node "web\nNext.js · :3000" as Web
+      node "worker\nNode.js · :3100 interne" as Worker
+      node "db\nMigrations et provisionnement" as Init
+      database "postgres\nPostgreSQL 16 · :5432" as PG
+      node "redis\nRedis 7 · :6379" as Redis
+      node "mailpit\nSMTP :1025 · UI :8025" as Mail
+    }
+    storage "Volume PostgreSQL" as Data
+    storage "Volume Redis" as Aof
+    storage "Volume Mailpit" as Inbox
+  }
+}
+
+cloud "Google Auth Platform" as Google
+
+Browser --> Web : 127.0.0.1:3000
+Browser --> Mail : 127.0.0.1:8025
+Browser --> Google : HTTPS
+Web --> Google : échange OAuth HTTPS
+Init --> PG : applique les migrations puis s'arrête
+Web --> PG : données et sessions
+Web --> Redis : santé
+Web --> Mail : SMTP
+Web --> Worker : aperçu interne des SMS
+Worker --> PG : intentions et résultats
+Worker --> Redis : transport Bull
+Worker --> Mail : SMTP
+PG -- Data
+Redis -- Aof
+Mail -- Inbox
+
+note bottom of Init
+  Web et worker attendent la sortie réussie de db.
+end note
+@enduml

@@ -1,5 +1,14 @@
 # État du projet
 
+## 3 décembre 2026 — Documentation et soutenance, prompt 15
+
+- Le [README](README.md) décrit l’installation Windows, l’environnement, les migrations, le seed, le démarrage et les tests. Vérification réussie sur un clone local propre avec une stack Docker isolée, les 11 migrations, la route de santé, Mailpit et le diagnostic du worker.
+- Le seed, la persistance après arrêt et la [sauvegarde-restauration](docs/sauvegarde-restauration.md) ont été vérifiés sur données fictives. Les six commandes, deux reversements et 11 migrations de la source ont été retrouvés dans une base restaurée séparée.
+- Six tests navigateur ciblés réussis avec des sessions jetables. Le parcours couvre notamment la confirmation et les écritures de 249, 100 et 149 MAD. Les onze diagrammes UML en français ont été rendus en SVG.
+- Le guide de démo déroule la soutenance en dix minutes. Les questions du jury et l’audit V1 indiquent les résultats vérifiés et les limites de la V1.
+
+[Démo](DEMO_GUIDE.md) · [Questions du jury](PRESENTATION_QA.md) · [PlantUML](docs/uml/README.md) · [Audit V1](FINAL_AUDIT.md)
+
 ## 3 décembre 2026 — Recette V1 et corrections, prompt 14
 
 - Connexion Google réelle et scénario Batistar vérifiés. La commande de 249 MAD a été confirmée, livrée, encaissée et totalement reversée. La seconde commande a été annulée depuis le lien client.

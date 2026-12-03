@@ -1,0 +1,62 @@
+@startuml
+title SellFlow — États d’une commande
+
+hide empty description
+
+state "Confirmation" as Confirmation {
+  state "À traiter" as AT
+  state "En attente" as EA
+  state "Confirmée" as CF
+  state "Annulée" as AN
+  state "Sans réponse" as SR
+
+  [*] --> AT
+  AT --> EA : premier envoi
+  AT --> CF : réponse directe
+  AT --> AN : réponse directe
+  EA --> CF : acceptée
+  EA --> AN : refusée
+  EA --> SR : clôture
+}
+
+state "Livraison" as Livraison {
+  state "Non expédiée" as NE
+  state "Expédiée" as EX
+  state "En transit" as ET
+  state "Livrée" as LI
+  state "Échec" as EC
+  state "Retournée" as RE
+
+  [*] --> NE
+  NE --> EX : colis créé
+  EX --> ET
+  EX --> LI
+  EX --> EC
+  ET --> LI
+  ET --> EC
+  EC --> ET
+  EC --> RE
+}
+
+state "Paiement COD" as COD {
+  state "Non collecté" as NC
+  state "Collecté" as CO
+  state "Partiellement reversé" as PR
+  state "Reversé" as RV
+
+  [*] --> NC
+  NC --> CO : collecte après livraison
+  CO --> PR : versement partiel
+  CO --> RV : versement intégral
+  PR --> PR : nouveau versement partiel
+  PR --> RV : solde réglé
+}
+
+note bottom of Livraison
+  L'expédition exige une commande confirmée.
+  Un statut final peut être corrigé avec motif
+  et confirmation avant enregistrement du COD.
+end note
+
+caption Les trois états coexistent sur la même commande.
+@enduml

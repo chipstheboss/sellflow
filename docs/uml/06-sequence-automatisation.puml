@@ -1,0 +1,33 @@
+@startuml
+title SellFlow — Automatisation
+
+participant "Service métier" as App
+database "PostgreSQL\nIntentions et exécutions" as PG
+participant "Worker Node.js" as Worker
+queue "Bull / Redis" as File
+participant "Mailpit ou\nsimulateur SMS" as Canal
+
+App -> PG : Enregistrer l'événement et les intentions des règles actives
+loop Balayage des tâches prêtes ou à réconcilier
+  Worker -> PG : Lire les intentions à publier ou à récupérer
+  Worker -> File : Publier avec un identifiant stable
+  Worker -> PG : Tracer la publication
+end
+File -> Worker : Exécuter la tâche à échéance
+Worker -> PG : Prendre un bail et relire règle et commande
+alt Action encore applicable
+  opt Demande, relance ou remerciement
+    Worker -> PG : Réserver l'envoi par canal
+    Worker -> Canal : Émettre le message prévu
+    Canal --> Worker : Résultat ou erreur
+  end
+  Worker -> PG : Enregistrer le résultat et l'historique
+else État modifié ou espace suspendu
+  Worker -> PG : Annuler, ignorer ou différer selon la situation
+end
+
+note over Worker, PG
+  Une tâche perdue dans Redis peut être republiée.
+  Un envoi d'issue incertaine exige un renvoi manuel explicite.
+end note
+@enduml

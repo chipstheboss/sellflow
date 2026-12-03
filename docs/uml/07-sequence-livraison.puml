@@ -1,0 +1,28 @@
+@startuml
+title SellFlow — Expédition et suivi
+
+actor "Commerçant" as C
+participant "Interface Livraisons" as Vue
+participant "Serveur web / Service expédition" as Web
+database "PostgreSQL" as PG
+
+C -> Vue : Ouvrir « Prêtes à expédier »
+Vue -> Web : Demander les commandes éligibles
+Web -> PG : Sélectionner les commandes confirmées et complètes sans colis
+PG --> Web : Commandes de l'espace
+Web --> Vue : Liste et lien vers les fiches
+C -> Vue : Choisir transporteur, suivi et date
+Vue -> Web : Enregistrer l'expédition
+group Transaction limitée à l'entreprise
+  Web -> PG : Verrouiller la commande et vérifier l'éligibilité
+  Web -> PG : Contrôler le transporteur actif de la boutique
+  Web -> PG : Créer le colis, passer à « Expédiée » et tracer la transition
+end
+Web --> Vue : Afficher le colis
+loop À chaque mise à jour manuelle
+  C -> Vue : Saisir le statut observé
+  Vue -> Web : Mettre à jour le statut
+  Web -> PG : Vérifier et enregistrer la transition avec son historique
+  Web --> Vue : Afficher le statut ou le refus
+end
+@enduml

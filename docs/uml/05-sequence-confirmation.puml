@@ -1,0 +1,36 @@
+@startuml
+title SellFlow — Confirmation par le client
+
+actor "Client final" as C
+participant "Page publique" as Vue
+participant "API de confirmation" as Web
+database "PostgreSQL" as PG
+
+C -> Vue : Ouvrir le lien reçu
+note right of Vue
+  Le jeton est dans le fragment d'URL.
+  Le GET ne charge que la page.
+end note
+Vue -> Web : POST — aperçu avec le jeton
+Web -> PG : Rechercher l'empreinte et vérifier l'échéance
+alt Lien actif
+  Web --> Vue : Résumé de la commande
+  C -> Vue : Choisir « Confirmer » ou « Annuler »
+  Vue -> Web : POST — préparer la décision
+  Web -> PG : Vérifier que le lien est encore actif
+  Web --> Vue : Preuve temporaire signée
+  C -> Vue : Choisir « Valider ma décision »
+  Vue -> Web : POST — valider avec la preuve
+  group Transaction unique
+    Web -> PG : Verrouiller la commande et le jeton
+    Web -> Web : Vérifier la preuve et l'état courant
+    Web -> PG : Consommer le jeton, changer le statut, écrire l'historique
+    Web -> PG : Annuler les relances et enregistrer les suites
+  end
+  Web --> Vue : Afficher le résultat
+else Décision déjà enregistrée
+  Web --> Vue : Afficher la décision enregistrée
+else Lien invalide ou expiré
+  Web --> Vue : Refuser l'accès aux données
+end
+@enduml

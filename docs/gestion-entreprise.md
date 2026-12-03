@@ -7,7 +7,7 @@ Depuis l’espace commerçant, ouvrir **Gérer l’entreprise**. La page regroup
 - **Nouvelle boutique** ouvre le formulaire. La devise est le MAD. Le logo peut venir d’une URL HTTP ou HTTPS ou d’un fichier PNG, JPEG, GIF ou WebP de 256 Kio au maximum.
 - **Configurer** permet de modifier le profil, les coordonnées et le nom d’expéditeur, et d’activer le canal SMS, e-mail ou les deux.
 - **Désactiver la boutique** conserve les commandes, l’historique et les réglages. PostgreSQL refuse toute nouvelle commande pour cette boutique. La réactivation rouvre la saisie.
-- Une boutique peut enregistrer plusieurs transporteurs. Pour générer un lien de suivi avec les intégrations futures, saisir une URL contenant exactement un marqueur `{trackingNumber}` après le domaine.
+- Une boutique peut enregistrer plusieurs transporteurs. Pour générer le lien de suivi d’un colis, saisir une URL contenant exactement un marqueur `{trackingNumber}` après le domaine.
 
 ## Équipe
 
@@ -15,7 +15,7 @@ Les invitations sont envoyées par e-mail et reçues dans Mailpit en développem
 
 ## Modèles de messages
 
-Une boutique peut personnaliser la confirmation, la relance et le remerciement dans chaque canal. Pour l’e-mail, renseigner l’objet et le texte. Les variables `{{customerName}}`, `{{reference}}`, `{{storeName}}` et `{{codAmount}}` sont disponibles. Les messages de confirmation et de relance comportent `{{confirmationLink}}` dans le corps. Les réglages sont persistés. L’envoi des confirmations, relances et remerciements de commande relève des prochaines phases.
+Une boutique peut personnaliser la confirmation, la relance et le remerciement dans chaque canal. Pour l’e-mail, renseigner l’objet et le texte. Les variables `{{customerName}}`, `{{reference}}`, `{{storeName}}` et `{{codAmount}}` sont disponibles. Les messages de confirmation et de relance comportent `{{confirmationLink}}` dans le corps. Les réglages sont persistés. Les [automatisations](automatisations.md) utilisent ces modèles pour les confirmations, les relances et les remerciements.
 
 ## API
 

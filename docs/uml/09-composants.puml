@@ -1,0 +1,42 @@
+@startuml
+title SellFlow — Composants
+
+left to right direction
+
+actor "Commerçant / Agent / Admin" as Gestion
+actor "Client du commerce" as Client
+cloud "Google OAuth" as Google
+
+package "Application web · Next.js" {
+  [Interface privée] as Prive
+  [Page publique de\nconfirmation] as Public
+  [Authentification\nNextAuth] as Auth
+  [API et services métier] as API
+  [Accès aux données\nPrisma] as ORM
+}
+
+package "Traitement asynchrone" {
+  [Worker Node.js] as Worker
+  queue "Bull / Redis" as Redis
+  [Simulateur SMS] as SMS
+}
+database "PostgreSQL\nSessions, commandes et tâches" as PG
+component "Mailpit / SMTP local" as Mail
+
+Gestion --> Prive : HTTPS ou HTTP local
+Client --> Public : lien de confirmation
+Prive --> Auth : session
+Prive --> API : actions et consultations
+Public --> API : aperçu et décision
+Auth --> Google : OpenID Connect
+Auth --> ORM : compte et session
+API --> ORM : transaction d'entreprise
+ORM --> PG : rôles applicatifs
+Worker --> PG : tâches et écritures métier
+Worker --> Redis : publication et exécution
+API --> Redis : contrôle de santé
+API --> Mail : invitation et contrôle de santé
+API --> SMS : aperçu autorisé
+Worker --> Mail : e-mails de commande
+Worker --> SMS : SMS simulés
+@enduml
