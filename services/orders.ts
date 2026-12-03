@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { Prisma, type ConfirmationStatus, type DeliveryStatus, type HistoryOrigin } from "@prisma/client";
 import { AccessError, tenantAccess, type Actor, type TenantContext } from "@/lib/auth/access";
-import { canConfirm, canDeliver, OrderInputError, orderInput } from "@/lib/orders/rules";
+import { canConfirm, OrderInputError, orderInput } from "@/lib/orders/rules";
+import { deliveryTargets } from "@/lib/orders/shipping";
 import { cancelUnanswered, enqueueRules } from "./automation-intents";
 
 export type OrderInput = ReturnType<typeof orderInput>;
@@ -170,17 +171,24 @@ export async function transitionConfirmation(tx: Prisma.TransactionClient, compa
 
 // The shipping service records the shipment in the same transaction before calling this transition.
 export async function transitionDelivery(tx: Prisma.TransactionClient, companyId: string, orderId: string,
-  target: DeliveryStatus, actor: TransitionActor) {
+  target: DeliveryStatus, actor: TransitionActor, options: { expected?: DeliveryStatus; correction?: boolean } = {}) {
   const order = await lockOrder(tx, companyId, orderId);
   const from = order.deliveryStatus;
-  if (from === target) return { status: from, changed: false };
-  if (!canDeliver(from, target) || order.confirmationStatus !== "CONFIRMED" || !order.shipment || actor.origin === "AGENT") {
+  if (options.expected && options.expected !== from) throw new AccessError(409, "Le statut a changé. Actualisez la commande.");
+  if (from === target && !options.correction) return { status: from, changed: false };
+  if (options.correction && (actor.origin !== "MERCHANT" || !actor.actorMembershipId || !actor.note?.trim() || actor.note.length > 500)) {
+    throw new AccessError(400, "Un motif de correction est obligatoire.");
+  }
+  if (options.correction && order.collectedAmount !== null) {
+    throw new AccessError(409, "Une collecte COD est déjà enregistrée pour cette commande.");
+  }
+  if (!deliveryTargets(from, options.correction).includes(target) || order.confirmationStatus !== "CONFIRMED" || !order.shipment || actor.origin === "AGENT") {
     throw new AccessError(409, "Transition de livraison interdite.");
   }
   await tx.order.update({ where: { id: orderId }, data: { deliveryStatus: target } });
   await tx.orderHistory.create({
     data: {
-      companyId, orderId, ...actor, event: "DELIVERY_CHANGED", idempotencyKey: randomUUID(),
+      companyId, orderId, ...actor, event: options.correction ? "DELIVERY_CORRECTED" : "DELIVERY_CHANGED", idempotencyKey: randomUUID(),
       previousDelivery: from, nextDelivery: target,
     },
   });

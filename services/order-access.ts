@@ -2,6 +2,7 @@ import { AccessError, tenantAccess, type Actor, type TenantContext } from "@/lib
 import type { MembershipRole, Prisma } from "@prisma/client";
 import { codLabels, confirmationLabels, deliveryLabels, normalizedPhone, OrderInputError, parisDay } from "@/lib/orders/rules";
 import { identityDb } from "@/repositories/identity";
+import { readyOrderIds } from "./shipping-eligibility";
 
 function visibleOrders({ company, membership }: TenantContext): Prisma.OrderWhereInput {
   return {
@@ -37,8 +38,6 @@ function orderFilter(filters: Filters, context: TenantContext): Prisma.OrderWher
       confirmationStatus: status(filters.confirmation, confirmationLabels),
       deliveryStatus: status(filters.delivery, deliveryLabels),
       codStatus: status(filters.cod, codLabels),
-      ...(filters.ready === "1" ? { AND: [{ confirmationStatus: "CONFIRMED", deliveryStatus: "NOT_SHIPPED",
-        shipment: null, automationExecutions: { some: { action: "MARK_READY_TO_SHIP", status: "COMPLETED" } } }] } : {}),
       createdAt: from || to ? { gte: from, lt: to } : undefined,
       ...(context.membership.role === "MERCHANT" && filters.agent ? {
         assignedToMembershipId: filters.agent === "unassigned" ? null : filters.agent,
@@ -64,6 +63,10 @@ export function orderAgents(actor: Actor, companyId: string) {
 export function orderList(actor: Actor, companyId: string, roles: readonly MembershipRole[] = ["MERCHANT", "AGENT"], filters: Filters = {}) {
   return tenantAccess(actor, companyId, roles, async (tx, context) => {
     const where = orderFilter(filters, context);
+    if (filters.ready === "1") {
+      where.id = { in: (await readyOrderIds(tx, companyId)).map(({ id }) => id) };
+      where.AND = [{ confirmationStatus: "CONFIRMED", deliveryStatus: "NOT_SHIPPED", shipment: null }];
+    }
     const perPage = 20;
     const total = await tx.order.count({ where });
     const pages = Math.max(1, Math.ceil(total / perPage));

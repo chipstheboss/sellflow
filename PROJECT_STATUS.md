@@ -1,5 +1,14 @@
 # État du projet
 
+## 3 décembre 2026 — F6, préparation et suivi manuel des livraisons
+
+- Page **Prêtes à expédier** avec copie des coordonnées et du montant COD, export CSV individuel ou par sélection, et accès à la fiche de préparation. Les commandes confirmées et complètes apparaissent dès la confirmation, même si le worker est arrêté.
+- Transporteur actif de la boutique, numéro de suivi et date d’expédition enregistrés dans la même transaction que le passage à **Expédiée**. Le lien ouvre le site configuré. Les mises à jour restent manuelles.
+- Les transitions sont contrôlées côté serveur et inscrites dans l’historique. Un état final exige une correction explicite avec motif. Un colis existant reste attaché à la commande et une collecte COD enregistrée verrouille la correction.
+- Migration `20261203230000_shipping_eligibility` appliquée et `db:status` à jour. ESLint, TypeScript, 19 tests Vitest et 9 scénarios Playwright réussis. La recette livraison a vérifié la copie, les deux exports, les refus d’accès, les commandes incomplètes, l’expédition concurrente, le lien, la date et l’audit d’une correction finale.
+
+[Guide de préparation et de suivi](docs/livraisons.md)
+
 ## 3 décembre 2026 — F5, automatisations et reprise des tâches
 
 - Règles par boutique avec activation, délais et canaux. Valeurs initiales de 24 h pour la relance et 48 h pour l’affectation depuis le premier envoi. Mode de démonstration à délais courts dans l’interface.
@@ -7,6 +16,8 @@
 - Envoi initial, relance unique, affectation à un agent actif, clôture téléphonique, notifications de confirmation et d’annulation, liste **Prêtes à expédier** et remerciement optionnel après livraison. Déclencheur de livraison vérifié via le service métier. Les écrans d’expédition restent prévus dans F6.
 - Tentatives bornées avec attente exponentielle et supervision par boutique. Un résultat d’envoi incertain reste consultable et ne déclenche pas de renvoi automatique. Les tâches d’attente sont annulées quand une décision est enregistrée.
 - Migration `20261203220000_automation_dispatch` appliquée. ESLint, TypeScript, 15 tests Vitest et 8 tests Playwright réussis. La recette Docker a tué le worker, redémarré Redis, supprimé un job fictif et vérifié sa republication, une intention non publiée, un bail abandonné, la suspension et l’absence de renvoi incertain. Quatre prises de bail concurrentes ont produit un seul détenteur. Les données de recette ont été supprimées.
+- Recette rejouée après F6. Le parcours Playwright vérifie le journal du contrôle de préparation puis expédie via l’API. Deux mises à jour concurrentes vers **Livrée** donnent une seule transition et un seul remerciement. Le démarrage de Docker Desktop a rétabli l’accès au moteur local.
+- Vérifications réussies après reconstruction de la stack avec `docker compose up --build --wait` : `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd test` (19 tests), `tests/automation-recovery.ps1` et les quatre tests Playwright ciblant l’automatisation, la livraison et la santé de l’application. Les fixtures ont été nettoyées.
 
 [Configuration et script de recette](docs/automatisations.md)
 

@@ -3,6 +3,7 @@ import { withCompany } from "../repositories/database";
 import { willExecute } from "../lib/automation/config";
 import { queueConfirmation } from "../services/automation-intents";
 import { lockOrder } from "../services/orders";
+import { validShippingDetails } from "../services/shipping-eligibility";
 import { sendOrderMessage } from "./confirmation";
 import { RetryableJobError, type ClaimedJob } from "./jobs";
 
@@ -94,9 +95,7 @@ export async function processAutomation(job: ClaimedJob) {
       }
       return { name: rule.name, channel, kind: action === "SEND_REMINDER" ? "REMINDER" as const : "THANK_YOU" as const };
     } else if (action === "MARK_READY_TO_SHIP") {
-      const customer = await tx.customer.findUniqueOrThrow({ where: { id: order.customerId }, select: { phone: true } });
-      const lines = await tx.orderItem.count({ where: { companyId: job.companyId, orderId: order.id } });
-      if (!lines || !order.shippingAddress.trim() || !/^\+?\d{8,15}$/.test(customer.phone)) {
+      if (!await validShippingDetails(tx, job.companyId, order.id)) {
         await finish(tx, job, rule.name, { state: "FAILED", code: "INCOMPLETE_ORDER" });
         return null;
       }
@@ -104,7 +103,6 @@ export async function processAutomation(job: ClaimedJob) {
       await finish(tx, job, rule.name, { state: "SKIPPED", code: "ACTION_NOT_SUPPORTED" });
       return null;
     }
-    // Eligibility plus this execution are the source of the ready-to-ship list.
     await finish(tx, job, rule.name, { state: "COMPLETED" });
     return null;
   });

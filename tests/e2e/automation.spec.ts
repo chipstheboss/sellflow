@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
 import { rules } from "../../lib/automation/config";
 
@@ -84,6 +83,8 @@ test("store automations send, remind, assign, close, notify and thank once", asy
   await decision(confirmed, "CONFIRMED");
   await expect.poll(async () => (await (await request.get(`${orders}?ready=1`, { headers: auth() })).json())
     .orders.map((order: { id: string }) => order.id)).toContain(confirmed);
+  await expect.poll(async () => (await state(confirmed)).history.map((event: { note: string | null }) => event.note))
+    .toContain("Prête à expédier · exécutée");
   await expect.poll(async () => (await (await request.get(`${root}/notifications`, { headers: auth() })).json())
     .map((notification: { type: string }) => notification.type).sort()).toEqual(["ORDER_CANCELLED", "ORDER_CONFIRMED"]);
 
@@ -96,21 +97,20 @@ test("store automations send, remind, assign, close, notify and thank once", asy
     await expect(page.getByRole("heading", { name: "Exécutions récentes" })).toBeVisible();
   } finally { await storePage.close(); }
 
-  // Feed the existing domain transition with a scoped shipment fixture.
-  execFileSync("docker", ["compose", "exec", "-T", "worker", "node", "--import", "tsx", "-e", `
-    const { withCompany, prisma } = require("./repositories/database");
-    const { transitionDelivery } = require("./services/orders");
-    const [companyId, storeId, orderId] = process.argv.slice(1);
-    withCompany(companyId, async tx => {
-      const carrier = await tx.carrier.create({ data: { companyId, storeId, name: "Transport de recette" } });
-      await tx.shipment.create({ data: { companyId, storeId, orderId, carrierId: carrier.id,
-        trackingNumber: "AUT-TRACK", shippedAt: new Date() } });
-      const actor = { actorMembershipId: null, origin: "SYSTEM", note: "Recette du déclencheur livraison." };
-      await transitionDelivery(tx, companyId, orderId, "SHIPPED", actor);
-      await transitionDelivery(tx, companyId, orderId, "DELIVERED", actor);
-    }).catch(error => { console.error(error.message); process.exitCode = 1; })
-      .finally(() => prisma.$disconnect());
-  `, companyId, storeId, confirmed], { stdio: "pipe" });
+  const carrier = await request.post(`${root}/stores/${storeId}/carriers`, {
+    headers: auth(), data: { name: "Transport de recette" },
+  });
+  expect(carrier.status()).toBe(200);
+  const shipment = `${orders}/${confirmed}/shipment`;
+  const shippedOn = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris", dateStyle: "short" }).format(new Date());
+  expect((await request.post(shipment, { headers: auth(),
+    data: { carrierId: (await carrier.json()).id, trackingNumber: "AUT-TRACK", shippedOn },
+  })).status()).toBe(200);
+  const markDelivered = () => request.patch(shipment, {
+    headers: auth(), data: { expectedStatus: "SHIPPED", status: "DELIVERED" },
+  });
+  const deliveries = await Promise.all([markDelivered(), markDelivered()]);
+  expect(deliveries.map((response) => response.status()).sort()).toEqual([200, 409]);
   await expect.poll(async () => (await log(confirmed)).filter(({ kind, status }) => kind === "THANK_YOU" && status === "SENT").length)
     .toBe(1);
   expect((await (await request.get(`${orders}?ready=1`, { headers: auth() })).json()).orders).toHaveLength(0);

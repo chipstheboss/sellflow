@@ -16,6 +16,7 @@ export async function CompanyWorkspace({ companyId, role }: { companyId: string;
     <nav className="management-actions" aria-label="Espace de travail">
       <Link href="/espaces">Changer d’espace</Link>
       <Link href={`${rolePath(companyId, role)}/commandes`}>Voir les commandes</Link>
+      {role === "MERCHANT" && <Link href={`${rolePath(companyId, role)}/livraisons`}>Prêtes à expédier</Link>}
       {role === "MERCHANT" && <Link href={`${rolePath(companyId, role)}/gestion`}>Gérer l’entreprise</Link>}
     </nav>
     {role === "MERCHANT" && alerts.length > 0 && <section className="workspace-section">

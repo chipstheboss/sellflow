@@ -7,9 +7,11 @@ Dans **Gérer l’entreprise**, ouvrir **Configurer** pour la boutique puis **Au
 | Commande créée | Demande de confirmation immédiate |
 | Attente depuis la première demande envoyée | Une relance après 24 h et affectation à un agent actif après 48 h |
 | Appel infructueux | L’agent affecté enregistre **Sans réponse** et une note. La décision clôture la commande et annule ses tâches d’attente. |
-| Commande confirmée | Ajout des commandes éligibles à **Prêtes à expédier** et notification au commerçant |
+| Commande confirmée | Journalisation du contrôle de préparation et notification au commerçant |
 | Commande annulée | Notification au commerçant |
 | Commande livrée | Remerciement si la règle est activée. Elle est désactivée par défaut. |
+
+La [liste des livraisons](livraisons.md) affiche les commandes éligibles dès la confirmation, indépendamment de l’exécution de la règle de préparation.
 
 Les notifications apparaissent dans l’espace commerçant. Le journal de la boutique affiche les exécutions récentes, les tentatives, les motifs d’erreur et la commande concernée. La fiche commande conserve les traces de traitement et les messages envoyés.
 
@@ -33,4 +35,4 @@ Exécuter le script uniquement sur une stack locale de recette. Il crée ses pro
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/automation-recovery.ps1
 ```
 
-La recette navigateur `tests/e2e/automation.spec.ts` utilise une fixture jetable enregistrée dans `SELLFLOW_AUTOMATION_TEST_FIXTURES`. Suivre la procédure de [recette des confirmations](confirmation.md) pour créer la fixture et la nettoyer, en remplaçant le nom de la variable et le fichier Playwright. Le script navigateur exerce le déclencheur de livraison via le service métier, avant l’intégration des écrans F6.
+La recette navigateur `tests/e2e/automation.spec.ts` utilise une fixture jetable enregistrée dans `SELLFLOW_AUTOMATION_TEST_FIXTURES`. Suivre la procédure de [recette des confirmations](confirmation.md) pour créer la fixture et la nettoyer, en remplaçant le nom de la variable et le fichier Playwright. Le scénario expédie une commande via l’API, envoie deux mises à jour concurrentes vers **Livrée** et vérifie qu’un seul remerciement part.

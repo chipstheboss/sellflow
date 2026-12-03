@@ -6,6 +6,8 @@ import { ConfirmationJournal } from "./confirmation-journal";
 import { AccessError, privatePage, rolePath } from "@/lib/auth/access";
 import { orderDetails, orderList, orderOptions } from "@/services/order-access";
 import { codLabels, confirmationLabels, deliveryLabels } from "@/lib/orders/rules";
+import { shipmentPanel } from "@/services/shipping";
+import { ShippingPanel } from "./shipping-panel";
 
 type Query = Record<string, string | string[] | undefined>;
 const historyLabels = {
@@ -62,7 +64,7 @@ export async function OrdersListPage({ companyId, role, query }: { companyId: st
     <nav className="management-actions" aria-label="Navigation des commandes">
       <Link href={home}>Retour à l’espace</Link>
       {merchant && <><Link className="primary-button" href={`${path}/nouvelle`}>Nouvelle commande</Link><Link href={`${path}/imports`}>Imports CSV</Link></>}
-      {merchant && <Link href={`${path}?ready=1`}>Prêtes à expédier</Link>}
+      {merchant && <Link href={`${rolePath(companyId, role)}/livraisons`}>Prêtes à expédier</Link>}
     </nav>
     <form action={path} className="management-section account-form management-form">
       {filters.ready === "1" && <><input type="hidden" name="ready" value="1" /><p>Commandes prêtes à expédier</p></>}
@@ -104,9 +106,10 @@ export async function OrderDetailPage({ companyId, orderId, role, created }: {
 }) {
   const home = `${rolePath(companyId, role)}/commandes`;
   const api = `/api/companies/${encodeURIComponent(companyId)}/orders`;
-  const { order, options } = await privatePage(`${home}/${orderId}`, async (actor) => ({
+  const { order, options, shipping } = await privatePage(`${home}/${orderId}`, async (actor) => ({
     order: (await orderDetails(actor, companyId, orderId, [role])).order,
     options: role === "MERCHANT" ? await orderOptions(actor, companyId, [role]) : null,
+    shipping: role === "MERCHANT" ? await shipmentPanel(actor, companyId, orderId) : null,
   }));
   const editable = order.deliveryStatus === "NOT_SHIPPED" && !order.shipment;
   const contact = order.customer;
@@ -134,6 +137,7 @@ export async function OrderDetailPage({ companyId, orderId, role, created }: {
       </ul>}
       {order.internalNote && <p>Note interne · {order.internalNote}</p>}
     </section>
+    {shipping && <ShippingPanel panel={shipping} api={`${api}/${order.id}/shipment`} management={`${rolePath(companyId, role)}/boutiques/${order.store.id}`} />}
     {options && <>
       <section className="management-section" aria-label="Journal des confirmations">
         <h2>Journal des confirmations</h2>
