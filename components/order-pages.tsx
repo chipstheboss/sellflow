@@ -56,7 +56,7 @@ export async function OrdersListPage({ companyId, role, query }: { companyId: st
       <div className="order-statuses">
         <span>Confirmation · {confirmationLabels[order.confirmationStatus]}</span>
         <span>Livraison · {deliveryLabels[order.deliveryStatus]}</span>
-        <span>COD · {codLabels[order.codStatus]}</span>
+        {merchant && <span>COD · {codLabels[order.codStatus]}</span>}
       </div>
     </li>)}
   </ul>;
@@ -81,7 +81,7 @@ export async function OrdersListPage({ companyId, role, query }: { companyId: st
         <label>Date de fin <input type="date" name="to" defaultValue={filters.to} /></label>
         <StatusFilter label="Confirmation" name="confirmation" value={filters.confirmation} options={confirmationLabels} />
         <StatusFilter label="Livraison" name="delivery" value={filters.delivery} options={deliveryLabels} />
-        <StatusFilter label="Paiement COD" name="cod" value={filters.cod} options={codLabels} />
+        {merchant && <StatusFilter label="Paiement COD" name="cod" value={filters.cod} options={codLabels} />}
         <label>Tri <select name="sort" defaultValue={filters.sort ?? "newest"}>
           <option value="newest">Plus récentes</option><option value="oldest">Plus anciennes</option>
           <option value="amountAsc">Montant croissant</option><option value="amountDesc">Montant décroissant</option>
@@ -114,7 +114,10 @@ export async function OrderDetailPage({ companyId, orderId, role, created }: {
   const editable = order.deliveryStatus === "NOT_SHIPPED" && !order.shipment;
   const contact = order.customer;
   return <PrivateFrame title={order.reference}>
-    <Link href={home}>Retour aux commandes</Link>
+    <nav className="management-actions" aria-label="Commande">
+      <Link href={home}>Retour aux commandes</Link>
+      {role === "MERCHANT" && <Link href={`${rolePath(companyId, role)}/finances/${order.id}`}>Voir les finances</Link>}
+    </nav>
     {created === "1" && <p className="management-success" role="status">Commande créée.</p>}
     <section className="management-section">
       <h2>Suivi de la commande</h2>
@@ -123,7 +126,7 @@ export async function OrderDetailPage({ companyId, orderId, role, created }: {
       <ul className="order-statuses">
         <li>Confirmation · {confirmationLabels[order.confirmationStatus]}</li>
         <li>Livraison · {deliveryLabels[order.deliveryStatus]}</li>
-        <li>COD · {codLabels[order.codStatus]}</li>
+        {role === "MERCHANT" && <li>COD · {codLabels[order.codStatus]}</li>}
       </ul>
       <p><strong>{order.codAmount.toFixed(2)} MAD</strong> à encaisser</p>
     </section>

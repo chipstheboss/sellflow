@@ -1,5 +1,14 @@
 # État du projet
 
+## 3 décembre 2026 — F7, encaissements et reversements COD
+
+- Espace **Finances** réservé aux commerçants actifs, avec les montants attendus, encaissés, reversés et le solde. Filtres par référence, boutique, statut et période de création. Indicateurs, tableau et CSV respectent les mêmes filtres. Chaque commande affiche son historique de reversements.
+- Encaissement après livraison et reversements partiels ou complets en MAD. Les services verrouillent la commande et journalisent les écritures dans la transaction. Les contraintes et déclencheurs PostgreSQL existants assurent l’unicité de la référence par entreprise, le contrôle du solde et le calcul du statut. Aucune migration supplémentaire n’a été nécessaire.
+- La recette a vérifié 249 MAD encaissés, 100 MAD reversés avec 149 MAD restants, puis un solde de 0 MAD. Les rejets des valeurs nulles, négatives ou excessives, les doublons, la concurrence, les accès hors périmètre, l’historique et le CSV ont été testés.
+- Vérifications réussies avec `docker compose up --build --wait`, `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd test` (22 tests) et `npm.cmd run test:e2e -- --workers=3` (10 tests Playwright sur données fictives).
+
+[Guide financier](docs/finances.md)
+
 ## 3 décembre 2026 — F6, préparation et suivi manuel des livraisons
 
 - Page **Prêtes à expédier** avec copie des coordonnées et du montant COD, export CSV individuel ou par sélection, et accès à la fiche de préparation. Les commandes confirmées et complètes apparaissent dès la confirmation, même si le worker est arrêté.

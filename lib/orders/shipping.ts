@@ -29,6 +29,10 @@ export function trackingUrl(template: string | null, number: string, website: st
 
 export function carrierCsv(rows: string[][]) {
   const header = ["Référence", "Nom", "Téléphone", "Adresse", "Ville", "Montant COD (MAD)"];
+  return spreadsheetCsv(header, rows);
+}
+
+export function spreadsheetCsv(header: string[], rows: string[][]) {
   const cell = (value: string) => {
     const safe = /^[\s]*[=+\-@]|^[\t\r\n]/.test(value) ? "'" + value : value;
     return '"' + safe.replaceAll('"', '""') + '"';

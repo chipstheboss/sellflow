@@ -77,6 +77,10 @@ async function cleanup(run: string) {
     await tx.orderItem.deleteMany({ where: { companyId: { in: testCompanies } } });
     await tx.messageTemplate.deleteMany({ where: { companyId: { in: testCompanies } } });
     await tx.carrier.deleteMany({ where: { companyId: { in: testCompanies } } });
+    // Remove only disposable payouts with the local database owner's session.
+    await tx.$executeRaw`SET LOCAL session_replication_role = replica`;
+    await tx.payout.deleteMany({ where: { companyId: { in: testCompanies } } });
+    await tx.$executeRaw`SET LOCAL session_replication_role = origin`;
     await tx.order.deleteMany({ where: { companyId: { in: testCompanies } } });
     await tx.customer.deleteMany({ where: { companyId: { in: testCompanies } } });
     await tx.store.deleteMany({ where: { companyId: { in: testCompanies } } });

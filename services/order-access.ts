@@ -37,7 +37,7 @@ function orderFilter(filters: Filters, context: TenantContext): Prisma.OrderWher
       storeId: filters.store || undefined,
       confirmationStatus: status(filters.confirmation, confirmationLabels),
       deliveryStatus: status(filters.delivery, deliveryLabels),
-      codStatus: status(filters.cod, codLabels),
+      codStatus: context.membership.role === "MERCHANT" ? status(filters.cod, codLabels) : undefined,
       createdAt: from || to ? { gte: from, lt: to } : undefined,
       ...(context.membership.role === "MERCHANT" && filters.agent ? {
         assignedToMembershipId: filters.agent === "unassigned" ? null : filters.agent,
@@ -74,7 +74,8 @@ export function orderList(actor: Actor, companyId: string, roles: readonly Membe
     const direction = filters.sort === "oldest" || filters.sort === "amountAsc" ? "asc" : "desc";
     const field = filters.sort === "amountAsc" || filters.sort === "amountDesc" ? "codAmount" : "createdAt";
     const orders = await tx.order.findMany({
-      where, select: orderFields, orderBy: [{ [field]: direction }, { id: direction }], take: perPage, skip: (page - 1) * perPage,
+      where, select: { ...orderFields, codStatus: context.membership.role === "MERCHANT" },
+      orderBy: [{ [field]: direction }, { id: direction }], take: perPage, skip: (page - 1) * perPage,
     });
     return { ...context, orders, page, pages, total };
   });
@@ -93,10 +94,13 @@ export function orderDetails(actor: Actor, companyId: string, orderId: string, r
     const order = await tx.order.findFirst({
       where: { ...visibleOrders(context), id: orderId },
       select: {
-        ...orderFields, shippingAddress: true, internalNote: true, source: true,
+        ...orderFields, codStatus: context.membership.role === "MERCHANT", shippingAddress: true, internalNote: true, source: true,
         customer: { select: { name: true, phone: true, email: true } },
         items: { select: { id: true, label: true, quantity: true, unitPrice: true }, orderBy: { id: "asc" } },
-        history: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
+        history: {
+          where: context.membership.role === "AGENT" ? { event: { notIn: ["COLLECTION_RECORDED", "PAYOUT_RECORDED"] } } : undefined,
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        },
         shipment: { select: { id: true } },
       },
     });
