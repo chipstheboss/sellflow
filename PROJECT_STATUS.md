@@ -6,6 +6,7 @@
 - Transporteur actif de la boutique, numéro de suivi et date d’expédition enregistrés dans la même transaction que le passage à **Expédiée**. Le lien ouvre le site configuré. Les mises à jour restent manuelles.
 - Les transitions sont contrôlées côté serveur et inscrites dans l’historique. Un état final exige une correction explicite avec motif. Un colis existant reste attaché à la commande et une collecte COD enregistrée verrouille la correction.
 - Migration `20261203230000_shipping_eligibility` appliquée et `db:status` à jour. ESLint, TypeScript, 19 tests Vitest et 9 scénarios Playwright réussis. La recette livraison a vérifié la copie, les deux exports, les refus d’accès, les commandes incomplètes, l’expédition concurrente, le lien, la date et l’audit d’une correction finale.
+- Recette ciblée rejouée sur la stack locale avec `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd test` et `npm.cmd run test:e2e -- tests/e2e/shipping.spec.ts tests/e2e/smoke.spec.ts --workers=2`. Les 19 tests unitaires et les 3 tests Playwright ciblés passent. Les commandes fictives de recette ont été supprimées.
 
 [Guide de préparation et de suivi](docs/livraisons.md)
 
