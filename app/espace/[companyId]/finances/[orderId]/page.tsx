@@ -7,7 +7,14 @@ import { financeOrder } from "@/services/finance";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ params: { companyId, orderId } }: { params: { companyId: string; orderId: string } }) {
+export default async function Page(props: { params: Promise<{ companyId: string; orderId: string }> }) {
+  const params = await props.params;
+
+  const {
+    companyId,
+    orderId
+  } = params;
+
   const home = rolePath(companyId, "MERCHANT");
   const path = `${home}/finances`;
   const order = await privatePage(`${path}/${orderId}`, (actor) => financeOrder(actor, companyId, orderId));

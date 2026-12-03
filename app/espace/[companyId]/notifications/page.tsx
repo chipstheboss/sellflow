@@ -8,9 +8,18 @@ import { notificationCenter } from "@/services/notifications";
 export const dynamic = "force-dynamic";
 const date = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" });
 
-export default async function Page({ params: { companyId }, searchParams }: {
-  params: { companyId: string }; searchParams: Record<string, string | string[] | undefined>;
-}) {
+export default async function Page(
+  props: {
+    params: Promise<{ companyId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
+
+  const {
+    companyId
+  } = params;
+
   const home = rolePath(companyId, "MERCHANT");
   const path = `${home}/notifications`;
   const unreadOnly = searchParams.unread === "1";

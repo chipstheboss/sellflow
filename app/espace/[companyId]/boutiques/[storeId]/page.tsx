@@ -9,9 +9,13 @@ import { AutomationPanel } from "@/components/automation-panel";
 
 export const dynamic = "force-dynamic";
 
-export default async function StoreManagement({ params, searchParams }: {
-  params: { companyId: string; storeId: string }; searchParams: { created?: string };
-}) {
+export default async function StoreManagement(
+  props: {
+    params: Promise<{ companyId: string; storeId: string }>; searchParams: Promise<{ created?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const { companyId, storeId } = params;
   const merchantHome = rolePath(companyId, "MERCHANT");
   const pageBase = `${merchantHome}/boutiques`;

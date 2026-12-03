@@ -3,6 +3,10 @@ import { readSmsPreview } from "@/services/confirmation-send";
 
 export const dynamic = "force-dynamic";
 
-export function GET(request: Request, { params }: { params: { companyId: string; orderId: string; messageId: string } }) {
+export async function GET(
+  request: Request,
+  props: { params: Promise<{ companyId: string; orderId: string; messageId: string }> }
+) {
+  const params = await props.params;
   return privateApi(request, (actor) => readSmsPreview(actor, params.companyId, params.orderId, params.messageId));
 }

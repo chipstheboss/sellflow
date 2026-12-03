@@ -5,7 +5,8 @@ import { privatePage, rolePath } from "@/lib/auth/access";
 import { orderOptions } from "@/services/order-access";
 
 export const dynamic = "force-dynamic";
-export default async function NewOrder({ params }: { params: { companyId: string } }) {
+export default async function NewOrder(props: { params: Promise<{ companyId: string }> }) {
+  const params = await props.params;
   const { companyId } = params;
   const path = `${rolePath(companyId, "MERCHANT")}/commandes`;
   const options = await privatePage(`${path}/nouvelle`, (actor) => orderOptions(actor, companyId, ["MERCHANT"]));

@@ -3,7 +3,8 @@ import { changeCompanyStatus } from "@/services/accounts";
 
 export const dynamic = "force-dynamic";
 
-export function PATCH(request: Request, { params }: { params: { companyId: string } }) {
+export async function PATCH(request: Request, props: { params: Promise<{ companyId: string }> }) {
+  const params = await props.params;
   return privateApi(request, async (actor) => {
     const body = await readJson(request);
     return changeCompanyStatus(actor, params.companyId, body.status);

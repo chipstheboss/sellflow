@@ -8,7 +8,8 @@ export const dynamic = "force-dynamic";
 
 const states = { ACCEPTED: "Acceptée", DUPLICATE: "Doublon", REJECTED: "Rejetée", PENDING: "En attente" };
 
-export default async function ImportBatchPage({ params }: { params: { companyId: string; batchId: string } }) {
+export default async function ImportBatchPage(props: { params: Promise<{ companyId: string; batchId: string }> }) {
+  const params = await props.params;
   const { companyId, batchId } = params;
   const orders = `${rolePath(companyId, "MERCHANT")}/commandes`;
   const path = `${orders}/imports`;

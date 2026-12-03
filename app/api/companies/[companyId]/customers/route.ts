@@ -3,6 +3,7 @@ import { customerList } from "@/services/order-access";
 
 export const dynamic = "force-dynamic";
 
-export function GET(request: Request, { params }: { params: { companyId: string } }) {
+export async function GET(request: Request, props: { params: Promise<{ companyId: string }> }) {
+  const params = await props.params;
   return privateApi(request, (actor) => customerList(actor, params.companyId));
 }

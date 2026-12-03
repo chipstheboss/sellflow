@@ -7,7 +7,10 @@ import { StatusBadge } from "@/components/ui/status-badge";
 
 export const dynamic = "force-dynamic";
 const date = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone: "Europe/Paris" });
-export default async function Administration({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {
+export default async function Administration(
+  props: { searchParams: Promise<Record<string, string | string[] | undefined>> }
+) {
+  const searchParams = await props.searchParams;
   const filters = Object.fromEntries(Object.entries(searchParams).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
   const { overview, error } = await privatePage("/administration", async (actor) => {
     try { return { overview: await platformOverview(actor, filters), error: null }; }

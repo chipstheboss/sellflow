@@ -3,7 +3,8 @@ import { createStore } from "@/services/management";
 
 export const dynamic = "force-dynamic";
 
-export function POST(request: Request, { params }: { params: { companyId: string } }) {
+export async function POST(request: Request, props: { params: Promise<{ companyId: string }> }) {
+  const params = await props.params;
   return privateApi(request, async (actor) => {
     const body = await readJson(request);
     return createStore(actor, params.companyId, body);

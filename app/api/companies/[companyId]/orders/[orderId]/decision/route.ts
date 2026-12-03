@@ -3,7 +3,11 @@ import { phoneDecision } from "@/services/orders";
 
 export const dynamic = "force-dynamic";
 
-export function POST(request: Request, { params }: { params: { companyId: string; orderId: string } }) {
+export async function POST(
+  request: Request,
+  props: { params: Promise<{ companyId: string; orderId: string }> }
+) {
+  const params = await props.params;
   return privateApi(request, async (actor) => {
     const body = await readJson(request);
     return phoneDecision(actor, params.companyId, params.orderId, body);

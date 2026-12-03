@@ -3,6 +3,7 @@ import { financeList } from "@/services/finance";
 
 export const dynamic = "force-dynamic";
 
-export function GET(request: Request, { params }: { params: { companyId: string } }) {
+export async function GET(request: Request, props: { params: Promise<{ companyId: string }> }) {
+  const params = await props.params;
   return privateApi(request, (actor) => financeList(actor, params.companyId, Object.fromEntries(new URL(request.url).searchParams)));
 }

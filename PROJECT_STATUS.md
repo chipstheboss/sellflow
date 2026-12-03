@@ -1,5 +1,14 @@
 # État du projet
 
+## 3 décembre 2026 — Recette V1 et corrections, prompt 14
+
+- Connexion Google réelle et scénario Batistar vérifiés. La commande de 249 MAD a été confirmée, livrée, encaissée et totalement reversée. La seconde commande a été annulée depuis le lien client.
+- La nouvelle migration partage le contrôle de complétude des expéditions entre la vue utilisée par Livraisons et la fonction PostgreSQL. Les 11 migrations, les 28 tests Vitest, les 16 tests Playwright, le build, ESLint, TypeScript, l’intégrité PostgreSQL et la reprise Redis ont réussi.
+- Le test HTTP sur 10 000 commandes et 20 sessions obtient 400 succès sur 400 sous 2 s, avec un p95 global de 0,382 s. Le p95 de Livraisons est passé de 5,109 s à 0,318 s.
+- Next.js 16 et React 19 sont en place. Les audits npm complet et de production donnent zéro alerte. La redirection Google et le tableau de bord Batistar sont vérifiés après la migration. Le prompt 14 est validé en local.
+
+[Audit V1](FINAL_AUDIT.md) · [Rapport de tests](TEST_REPORT.md)
+
 ## 3 décembre 2026 — Refonte de l’interface
 
 - Nouvelle page d’accueil et identité bleu nuit, blanc et émeraude. Navigation par rôle, barre latérale rétractable, menu mobile, recherche contextuelle, notifications et menu de profil. Thèmes clair et sombre persistants, avec préférence système au premier accès.

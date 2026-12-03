@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Bell, ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, House, LayoutDashboard, ListOrdered, Mail, Menu,
   Search, Settings2, ShieldCheck, Truck, Wallet, X } from "lucide-react";
 import { LogoutButton } from "@/components/auth-controls";
@@ -12,18 +12,28 @@ import { ThemeToggle } from "./theme-toggle";
 
 type Role = "MERCHANT" | "AGENT" | "ADMIN";
 const nav = fr.navigation;
+const sidebarStorageKey = "sellflow-sidebar";
+
+function readSidebarPreference() {
+  try { return localStorage.getItem(sidebarStorageKey) === "collapsed"; }
+  catch { return false; }
+}
+
+function subscribeToSidebar(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  return () => window.removeEventListener("storage", onChange);
+}
 
 export function WorkspaceShell({ children, role, home, name, account, unread }: {
   children: ReactNode; role: Role; home: string; name: string; account: string; unread: number;
 }) {
   const pathname = usePathname();
   const query = useSearchParams();
-  const [collapsed, setCollapsed] = useState(false);
+  const savedCollapsed = useSyncExternalStore(subscribeToSidebar, readSidebarPreference, () => false);
+  const [sidebarOverride, setSidebarOverride] = useState<boolean | null>(null);
+  const collapsed = sidebarOverride ?? savedCollapsed;
   const [mobileOpen, setMobileOpen] = useState(false);
   const mobile = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    try { setCollapsed(localStorage.getItem("sellflow-sidebar") === "collapsed"); } catch { /* Storage may be unavailable. */ }
-  }, []);
   useEffect(() => {
     function closeOnResize(event: MediaQueryListEvent) { if (event.matches) mobile.current?.close(); }
     const desktop = window.matchMedia("(min-width: 1024px)");
@@ -64,8 +74,8 @@ export function WorkspaceShell({ children, role, home, name, account, unread }: 
       {links(false)}
       <button type="button" className="icon-button shell-collapse" aria-expanded={!collapsed}
         aria-label={collapsed ? nav.expand : nav.collapse} title={collapsed ? nav.expand : nav.collapse} onClick={() => {
-          setCollapsed(!collapsed);
-          try { localStorage.setItem("sellflow-sidebar", collapsed ? "expanded" : "collapsed"); } catch { /* Storage may be unavailable. */ }
+          setSidebarOverride(!collapsed);
+          try { localStorage.setItem(sidebarStorageKey, collapsed ? "expanded" : "collapsed"); } catch { /* Storage may be unavailable. */ }
         }}>{collapsed ? <ChevronRight size={19} /> : <ChevronLeft size={19} />}</button>
     </aside>
     <div className="shell-body">

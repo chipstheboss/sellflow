@@ -1,7 +1,0 @@
-.next/
-next-env.d.ts
-playwright-report/
-test-results/
-coverage/
-node-compile-cache/
-playwright-transform-cache/

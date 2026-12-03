@@ -6,9 +6,18 @@ import { orderList } from "@/services/order-access";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ params: { companyId }, searchParams }: {
-  params: { companyId: string }; searchParams: { page?: string | string[] };
-}) {
+export default async function Page(
+  props: {
+    params: Promise<{ companyId: string }>; searchParams: Promise<{ page?: string | string[] }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
+
+  const {
+    companyId
+  } = params;
+
   const home = rolePath(companyId, "MERCHANT");
   const path = `${home}/livraisons`;
   const listing = await privatePage(path, (actor) => orderList(actor, companyId, ["MERCHANT"], {

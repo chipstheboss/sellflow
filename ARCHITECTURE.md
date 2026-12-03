@@ -14,7 +14,7 @@ Le rapport (§§ 1.3.5 et 2.7) prend Shopify, WhatsApp et le transporteur intég
 
 ```mermaid
 flowchart LR
-    UI["Navigateur commerçant / agent / admin"] --> WEB["Next.js 14 · React 18 · Tailwind CSS 3"]
+    UI["Navigateur commerçant / agent / admin"] --> WEB["Next.js 16 · React 19 · Tailwind CSS 3"]
     CLIENT["Client sans compte"] --> WEB
     WEB --> AUTH["NextAuth v4 · Google OAuth"]
     WEB --> APP["Route Handlers Node.js · services TypeScript"]

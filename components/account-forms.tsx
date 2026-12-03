@@ -2,7 +2,7 @@
 
 import { useConfirmation } from "./ui/confirmation";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { submitJson } from "@/lib/client/json";
@@ -70,25 +70,37 @@ export function InvitationForm({ companyId }: { companyId: string }) {
   );
 }
 
+const invitationStorageKey = "sellflow-invitation";
+const invitationTokenPattern = /^[A-Za-z0-9_-]{43}$/;
+
+function readInvitationToken() {
+  const received = window.location.hash.slice(1);
+  return invitationTokenPattern.test(received) ? received : sessionStorage.getItem(invitationStorageKey) ?? "";
+}
+
+function subscribeToInvitation(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+
 export function AcceptInvitation({ email }: { email: string | null }) {
   const router = useRouter();
-  const [token, setToken] = useState<string | null>(null);
+  const token = useSyncExternalStore(subscribeToInvitation, readInvitationToken, () => null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   useEffect(() => {
     const received = window.location.hash.slice(1);
-    if (/^[A-Za-z0-9_-]{43}$/.test(received)) {
-      sessionStorage.setItem("sellflow-invitation", received);
+    if (invitationTokenPattern.test(received)) {
+      sessionStorage.setItem(invitationStorageKey, received);
       window.history.replaceState(null, "", window.location.pathname);
     }
-    setToken(sessionStorage.getItem("sellflow-invitation") ?? "");
-  }, []);
+  }, [token]);
   async function accept() {
     setBusy(true);
     setMessage("");
     try {
       const data = await submitJson<{ path?: string }>("/api/invitations/accept", { token });
-      sessionStorage.removeItem("sellflow-invitation");
+      sessionStorage.removeItem(invitationStorageKey);
       router.replace(data.path ?? "/accueil");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Une erreur est survenue.");

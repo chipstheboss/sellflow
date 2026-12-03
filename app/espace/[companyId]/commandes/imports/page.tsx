@@ -6,7 +6,8 @@ import { recentImports } from "@/services/order-import";
 
 export const dynamic = "force-dynamic";
 
-export default async function ImportsPage({ params }: { params: { companyId: string } }) {
+export default async function ImportsPage(props: { params: Promise<{ companyId: string }> }) {
+  const params = await props.params;
   const { companyId } = params;
   const orders = `${rolePath(companyId, "MERCHANT")}/commandes`;
   const path = `${orders}/imports`;

@@ -9,7 +9,8 @@ import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 export const dynamic = "force-dynamic";
 
-export default async function SignIn({ searchParams }: { searchParams: { next?: string; error?: string } }) {
+export default async function SignIn(props: { searchParams: Promise<{ next?: string; error?: string }> }) {
+  const searchParams = await props.searchParams;
   const callbackUrl = safeNextPath(typeof searchParams.next === "string" ? searchParams.next : undefined);
   if (await getActor()) redirect(callbackUrl);
   const configured = googleConfigured();

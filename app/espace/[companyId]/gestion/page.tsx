@@ -7,7 +7,8 @@ import { companySettings } from "@/services/management";
 
 export const dynamic = "force-dynamic";
 
-export default async function CompanyManagement({ params }: { params: { companyId: string } }) {
+export default async function CompanyManagement(props: { params: Promise<{ companyId: string }> }) {
+  const params = await props.params;
   const { companyId } = params;
   const home = rolePath(companyId, "MERCHANT");
   const settings = await privatePage(`${home}/gestion`, (actor) => companySettings(actor, companyId));
