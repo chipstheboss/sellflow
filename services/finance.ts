@@ -1,6 +1,6 @@
 import { Prisma, type CodStatus } from "@prisma/client";
 import { AccessError, tenantAccess, type Actor } from "@/lib/auth/access";
-import { financialAmount, financialDate, financialLabels, operationDate, payoutReference } from "@/lib/finance";
+import { financialAmount, financialDate, financialLabels, financialMeasures, operationDate, payoutReference } from "@/lib/finance";
 import { OrderInputError, parisDay } from "@/lib/orders/rules";
 import { spreadsheetCsv } from "@/lib/orders/shipping";
 import { lockOrder } from "./orders";
@@ -12,6 +12,12 @@ const financeFields = {
   id: true, reference: true, createdAt: true, codAmount: true, collectedAmount: true, collectedAt: true,
   paidOutAmount: true, codStatus: true, deliveryStatus: true, store: { select: { id: true, name: true } },
 } satisfies Prisma.OrderSelect;
+const byMeasure = {
+  revenue: { deliveryStatus: "DELIVERED" },
+  collected: { collectedAmount: { not: null } },
+  paidOut: { paidOutAmount: { gt: zero } },
+  remaining: { codStatus: { in: ["COLLECTED", "PARTIALLY_PAID_OUT"] } },
+} satisfies Record<keyof typeof financialMeasures, Prisma.OrderWhereInput>;
 
 function validated<T>(parse: () => T) {
   try { return parse(); }
@@ -25,11 +31,14 @@ function financeFilter(companyId: string, filters: Filters): Prisma.OrderWhereIn
   return validated(() => {
     const status = filters.status;
     if (status && !Object.hasOwn(financialLabels, status)) throw new OrderInputError("Statut financier invalide.");
+    const measure = filters.measure;
+    if (measure && !Object.hasOwn(byMeasure, measure)) throw new OrderInputError("Indicateur financier invalide.");
     const from = filters.from ? parisDay(filters.from) : undefined;
     const until = filters.to ? parisDay(filters.to, true) : undefined;
     if (from && until && from >= until) throw new OrderInputError("La date de début doit précéder la date de fin.");
     return {
       companyId, storeId: filters.store || undefined, codStatus: status ? status as CodStatus : undefined,
+      AND: measure ? [byMeasure[measure as keyof typeof byMeasure]] : undefined,
       createdAt: from || until ? { gte: from, lt: until } : undefined,
       reference: filters.q?.trim() ? { contains: filters.q.trim().slice(0, 120), mode: "insensitive" } : undefined,
     };

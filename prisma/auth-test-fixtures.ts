@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, type ConfirmationStatus, type DeliveryStatus } from "@prisma/client";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 
@@ -156,7 +156,68 @@ async function verifyConfirmation(run: string) {
   console.log("Confirmed: SHA-256 only, 72-hour TTL, one consumed token per order and no links in logs or jobs.");
 }
 
+async function prepareDashboard(run: string) {
+  if (!/^auth-test-[a-f\d-]{36}$/.test(run)) throw new Error("Invalid fixture ID");
+  const companyId = `${run}-company`;
+  const storeId = `${run}-store`;
+  const secondStore = `${run}-store-2`;
+  const agent = `${run}-m-agent`;
+  const merchant = `${run}-m-merchant`;
+  await db.$transaction(async (tx) => {
+    await tx.order.deleteMany({ where: { companyId } });
+    await tx.store.create({ data: {
+      id: secondStore, companyId, name: "Boutique analyse", city: "Casablanca", address: "14 rue de Recette",
+      contactPhone: "+212600000096", contactEmail: "bi@example.test",
+    } });
+    for (const id of [storeId, secondStore]) {
+      await tx.carrier.create({ data: { companyId, storeId: id, id: `${id}-carrier`, name: "Atlas" } });
+    }
+    const records: {
+      key: string; date: string; status: ConfirmationStatus; delivery?: DeliveryStatus;
+      city: string; amount: string; collected?: string; paid?: string; shop?: string; assigned?: boolean;
+    }[] = [
+      { key: "A", date: "2025-12-31T23:05:00Z", status: "CONFIRMED", delivery: "DELIVERED", city: "Rabat", amount: "249", collected: "249", paid: "100", assigned: true },
+      { key: "B", date: "2026-01-01T10:00:00Z", status: "CONFIRMED", delivery: "IN_TRANSIT", city: "rabat", amount: "120" },
+      { key: "C", date: "2026-01-02T08:00:00Z", status: "CANCELLED", city: "Casablanca", amount: "80", assigned: true },
+      { key: "D", date: "2026-01-02T09:00:00Z", status: "NO_ANSWER", city: "Casablanca", amount: "70", assigned: true },
+      { key: "E", date: "2026-01-02T10:00:00Z", status: "CONFIRMED", delivery: "RETURNED", city: "Casablanca", amount: "200", shop: secondStore },
+      { key: "F", date: "2026-01-02T22:59:00Z", status: "PENDING", city: "Casablanca", amount: "60", shop: secondStore },
+      { key: "OLD", date: "2025-12-31T22:55:00Z", status: "CONFIRMED", delivery: "DELIVERED", city: "Rabat", amount: "999", collected: "999", paid: "900", assigned: true },
+      { key: "LATE", date: "2026-01-02T23:00:00Z", status: "PENDING", city: "Rabat", amount: "300" },
+    ];
+    const eventDate = new Date("2026-01-02T15:00:00Z");
+    for (const entry of records) {
+      const shop = entry.shop ?? storeId;
+      const orderId = `${run}-bi-${entry.key}`;
+      await tx.order.create({ data: {
+        id: orderId, companyId, storeId: shop, reference: `BI-${entry.key}`,
+        assignedToMembershipId: entry.assigned ? agent : null,
+        customerId: `${run}-customer`, shippingCity: entry.city, shippingAddress: "10 rue de Recette",
+        createdAt: new Date(entry.date), codAmount: entry.amount, confirmationStatus: entry.status,
+        items: { create: { label: "Article fictif", quantity: 1, unitPrice: entry.amount } },
+      } });
+      if (entry.delivery) {
+        await tx.shipment.create({ data: {
+          companyId, storeId: shop, orderId, carrierId: `${shop}-carrier`, trackingNumber: `BI-${entry.key}`, shippedAt: eventDate,
+        } });
+        await tx.order.update({ where: { id: orderId }, data: {
+          deliveryStatus: entry.delivery, collectedAmount: entry.collected, collectedAt: entry.collected ? eventDate : undefined,
+        } });
+        await tx.orderHistory.create({ data: {
+          companyId, orderId, origin: "SYSTEM", event: "DELIVERY_CHANGED", idempotencyKey: "bi-test-delivery",
+          nextDelivery: entry.delivery, createdAt: eventDate,
+        } });
+      }
+      if (entry.paid) await tx.payout.create({ data: {
+        companyId, orderId, recordedByMembershipId: merchant, reference: `BI-PAYOUT-${entry.key}`,
+        amount: entry.paid, paidAt: eventDate,
+      } });
+    }
+  });
+}
+
 (action ? (mode === "verify-store" ? verifyDisabledStore(action) : mode === "prepare-orders" ? prepareOrders(action)
+  : mode === "prepare-dashboard" ? prepareDashboard(action)
   : mode === "prepare-confirmation" ? prepareConfirmation(action) : mode === "verify-confirmation" ? verifyConfirmation(action)
   : cleanup(action)) : setup()).catch((error: unknown) => {
   console.error(error);

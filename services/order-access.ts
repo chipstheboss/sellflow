@@ -37,6 +37,7 @@ function orderFilter(filters: Filters, context: TenantContext): Prisma.OrderWher
       storeId: filters.store || undefined,
       confirmationStatus: status(filters.confirmation, confirmationLabels),
       deliveryStatus: status(filters.delivery, deliveryLabels),
+      ...(filters.shipped === "1" ? { AND: [{ deliveryStatus: { not: "NOT_SHIPPED" } }] } : {}),
       codStatus: context.membership.role === "MERCHANT" ? status(filters.cod, codLabels) : undefined,
       createdAt: from || to ? { gte: from, lt: to } : undefined,
       ...(context.membership.role === "MERCHANT" && filters.agent ? {
@@ -65,7 +66,8 @@ export function orderList(actor: Actor, companyId: string, roles: readonly Membe
     const where = orderFilter(filters, context);
     if (filters.ready === "1") {
       where.id = { in: (await readyOrderIds(tx, companyId)).map(({ id }) => id) };
-      where.AND = [{ confirmationStatus: "CONFIRMED", deliveryStatus: "NOT_SHIPPED", shipment: null }];
+      const ready: Prisma.OrderWhereInput = { confirmationStatus: "CONFIRMED", deliveryStatus: "NOT_SHIPPED", shipment: null };
+      where.AND = [where.AND ?? [], ready].flat();
     }
     const perPage = 20;
     const total = await tx.order.count({ where });

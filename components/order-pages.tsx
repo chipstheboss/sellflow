@@ -68,6 +68,7 @@ export async function OrdersListPage({ companyId, role, query }: { companyId: st
     </nav>
     <form action={path} className="management-section account-form management-form">
       {filters.ready === "1" && <><input type="hidden" name="ready" value="1" /><p>Commandes prêtes à expédier</p></>}
+      {filters.shipped === "1" && <><input type="hidden" name="shipped" value="1" /><p>Commandes déjà expédiées, quel que soit leur état de livraison actuel.</p></>}
       <div className="management-grid">
         <label>Rechercher <input name="q" defaultValue={filters.q} placeholder="Référence, nom ou téléphone" maxLength={120} /></label>
         <label>Boutique <select name="store" defaultValue={filters.store ?? ""}>

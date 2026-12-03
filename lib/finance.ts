@@ -7,6 +7,13 @@ export const financialLabels = {
   PAID_OUT: "Totalement reversé",
 };
 
+export const financialMeasures = {
+  revenue: "Chiffre d’affaires des commandes livrées",
+  collected: "Commandes encaissées",
+  paidOut: "Commandes avec reversement",
+  remaining: "Commandes avec un solde à recevoir",
+};
+
 const parisCalendar = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris", dateStyle: "short" });
 export const financialDate = (date: Date) => parisCalendar.format(date);
 

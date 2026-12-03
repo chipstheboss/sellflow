@@ -1,5 +1,14 @@
 # État du projet
 
+## 3 décembre 2026 — F8, tableau de bord décisionnel
+
+- Le tableau de bord commerçant affiche 12 KPI cliquables et 10 visualisations Recharts. Les filtres couvrent la boutique, aujourd’hui, 7 jours, 30 jours et une période personnalisée.
+- PostgreSQL agrège les commandes reçues dans la période selon les dates civiles Europe/Paris et leur état à la consultation. Les liens reprennent les mêmes critères dans les listes de commandes ou de finances. Les taux sans dénominateur affichent **Non applicable**.
+- Les tendances quotidiennes, le funnel et les comparaisons des boutiques, des transporteurs, des villes, des agents et des flux COD utilisent des définitions et des dénominateurs documentés.
+- `docker compose up --build --wait`, `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd test` (26 tests) et `npm.cmd run test:e2e -- --workers=3` (11 tests) réussis. La recette a vérifié l’exclusion d’une commande reçue avant la période mais livrée pendant celle-ci, les douze listes, l’affichage des graphiques, les autorisations et l’état vide.
+
+[Définitions et guide du tableau de bord](docs/tableau-de-bord.md)
+
 ## 3 décembre 2026 — F7, encaissements et reversements COD
 
 - Espace **Finances** réservé aux commerçants actifs, avec les montants attendus, encaissés, reversés et le solde. Filtres par référence, boutique, statut et période de création. Indicateurs, tableau et CSV respectent les mêmes filtres. Chaque commande affiche son historique de reversements.

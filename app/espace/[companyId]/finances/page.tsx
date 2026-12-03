@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { PrivateFrame } from "@/components/private-frame";
 import { AccessError, privatePage, rolePath } from "@/lib/auth/access";
-import { financialLabels } from "@/lib/finance";
+import { financialLabels, financialMeasures } from "@/lib/finance";
 import { financeList } from "@/services/finance";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +34,10 @@ export default async function Page({ params: { companyId }, searchParams }: {
         <label>Statut financier <select name="status" defaultValue={filters.status ?? ""}>
           <option value="">Tous les statuts</option>
           {Object.entries(financialLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select></label>
+        <label>Indicateur <select name="measure" defaultValue={filters.measure ?? ""}>
+          <option value="">Toutes les commandes</option>
+          {Object.entries(financialMeasures).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
         <label>Commandes créées à partir du <input type="date" name="from" defaultValue={filters.from} /></label>
         <label>Commandes créées jusqu’au <input type="date" name="to" defaultValue={filters.to} /></label>
