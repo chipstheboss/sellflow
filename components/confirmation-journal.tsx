@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { submitJson } from "@/lib/client/json";
+import { externalMessageStatus } from "@/lib/messages";
 
-type Entry = { id: string; kind: "CONFIRMATION" | "REMINDER" | "THANK_YOU"; channel: "SMS" | "EMAIL"; status: "QUEUED" | "SENT" | "FAILED" | "UNCERTAIN"; recipientMasked: string; errorCode: string | null; createdAt: string };
+type Entry = { id: string; kind: "CONFIRMATION" | "REMINDER" | "THANK_YOU"; channel: "SMS" | "EMAIL" | "WHATSAPP"; providerStatus: string | null; previewAvailable: boolean; status: "QUEUED" | "SENT" | "FAILED" | "UNCERTAIN"; recipientMasked: string; errorCode: string | null; createdAt: string };
 type Journal = { job: { status: string } | null; messages: Entry[] };
 const statuses = { QUEUED: "En attente", SENT: "Envoyé", FAILED: "Échec", UNCERTAIN: "Résultat incertain" };
 const errors: Record<string, string> = {
@@ -76,11 +77,11 @@ export function ConfirmationJournal({ api, sendable }: { api: string; sendable: 
     {journal?.messages.length === 0 && !pending && <p>Aucun message de confirmation enregistré.</p>}
     {!!journal?.messages.length && <ul className="space-list">{journal.messages.map((message) => <li key={message.id}>
       <div>
-        <strong>{message.channel === "SMS" ? "SMS simulé" : "E-mail"} · {statuses[message.status]}</strong>
+        <strong>{message.channel === "SMS" ? "SMS simulé" : message.channel === "WHATSAPP" ? "WhatsApp" : "E-mail"} · {externalMessageStatus(message.providerStatus) ?? statuses[message.status]}</strong>
         <p>{message.kind === "REMINDER" ? "Relance · " : message.kind === "THANK_YOU" ? "Remerciement · " : ""}{message.recipientMasked} · {dates.format(new Date(message.createdAt))}</p>
         {message.errorCode && <p>{errors[message.errorCode] ?? "Envoi non confirmé"}</p>}
       </div>
-      {message.channel === "SMS" && message.status === "SENT" && <button className="secondary-button" onClick={() => openSms(message.id)}>{sms?.id === message.id ? "Fermer l’aperçu" : "Voir le SMS simulé"}</button>}
+      {message.previewAvailable && message.status === "SENT" && <button className="secondary-button" onClick={() => openSms(message.id)}>{sms?.id === message.id ? "Fermer l’aperçu" : message.channel === "WHATSAPP" ? "Voir le WhatsApp simulé" : "Voir le SMS simulé"}</button>}
       {sms?.id === message.id && <div className="simulation-preview"><strong>{sms.sender}</strong><p>{sms.text}</p></div>}
     </li>)}</ul>}
   </>;

@@ -4,7 +4,7 @@ import { useConfirmation } from "./ui/confirmation";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { submitJson } from "@/lib/client/json";
 import { deliveryLabels, type Delivery } from "@/lib/orders/rules";
 import { deliveryTargets, finalDelivery } from "@/lib/orders/shipping";
@@ -17,6 +17,29 @@ export function ShippingPanel({ panel, api, management }: { panel: Panel; api: s
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ message: string; error: boolean }>();
+
+  const integrated = panel.integration;
+  const waiting = ["PENDING", "PUBLISHED", "RUNNING"];
+  const queued = waiting.includes(integrated?.status ?? "");
+  const tracking = waiting.includes(integrated?.trackingJob?.status ?? "");
+
+  useEffect(() => {
+    if (!queued && !tracking) return;
+    const timer = setInterval(() => router.refresh(), 1800);
+    return () => clearInterval(timer);
+  }, [queued, tracking, router]);
+
+  async function applyIntegration(method: "POST" | "PATCH", fields: object) {
+    setBusy(true);
+    setFeedback(undefined);
+    try {
+      await submitJson(api, { ...fields, integrated: true }, method);
+      setFeedback({ message: "Demande transporteur mise en file.", error: false });
+      router.refresh();
+    } catch (error) {
+      setFeedback({ message: error instanceof Error ? error.message : "Transporteur indisponible.", error: true });
+    } finally { setBusy(false); }
+  }
 
   async function save(event: FormEvent<HTMLFormElement>, method: "POST" | "PATCH", correction = false) {
     event.preventDefault();
@@ -62,7 +85,22 @@ export function ShippingPanel({ panel, api, management }: { panel: Panel; api: s
         : <details className="management-box"><summary>Corriger exceptionnellement le statut final</summary>
           {statusForm(deliveryTargets(panel.status, true), true)}
         </details>)}
-    </> : panel.ready ? (panel.carriers.length ? <form className="account-form management-form" onSubmit={(event) => save(event, "POST")}>
+      {tracking && <p role="status">Suivi transporteur en cours…</p>}
+      {integrated?.trackingJob?.status === "FAILED" && <p role="status">Suivi indisponible. Réessayer la synchronisation.</p>}
+      {integrated?.trackingJob?.lastErrorCode === "CARRIER_EVENT_OBSOLETE" && <p role="status">Événement de suivi ignoré. Le statut actuel est conservé.</p>}
+      {integrated?.canTrack && (integrated.mode === "simulated" ?
+        <form className="account-form management-form" onSubmit={(event) => {
+          event.preventDefault();
+          void applyIntegration("PATCH", Object.fromEntries(new FormData(event.currentTarget)));
+        }}>
+          <label>Événement de suivi simulé <select name="status" required defaultValue="">
+            <option value="" disabled>Sélectionner un événement</option>
+            {(["IN_TRANSIT", "DELIVERED", "FAILED", "RETURNED"] as const).map((status) => <option key={status} value={status}>{deliveryLabels[status]}</option>)}
+          </select></label>
+          <button className="secondary-button" disabled={busy}>Simuler le suivi</button>
+          <button type="button" className="secondary-button" onClick={() => router.refresh()}>Actualiser le suivi</button>
+        </form> : <button className="secondary-button" disabled={busy} onClick={() => applyIntegration("PATCH", {})}>Synchroniser le suivi</button>)}
+    </> : panel.ready ? (panel.carriers.length && !panel.manualLocked ? <form className="account-form management-form" onSubmit={(event) => save(event, "POST")}>
       <label>Transporteur <select name="carrierId" defaultValue="" required>
         <option value="" disabled>Sélectionner un transporteur</option>
         {panel.carriers.map((carrier) => <option key={carrier.id} value={carrier.id}>{carrier.name}</option>)}
@@ -70,7 +108,25 @@ export function ShippingPanel({ panel, api, management }: { panel: Panel; api: s
       <label>Numéro de suivi <input name="trackingNumber" required maxLength={100} /></label>
       <label>Date d’expédition <input name="shippedOn" type="date" defaultValue={panel.today} max={panel.today} required /></label>
       <button className="primary-button" disabled={busy}>Enregistrer l’expédition</button>
-    </form> : <p><Link href={management}>Configurer un transporteur actif pour cette boutique</Link></p>)
+    </form> : !panel.carriers.length && <p><Link href={management}>Configurer un transporteur actif pour cette boutique</Link></p>)
       : <p>Une commande confirmée avec des coordonnées valides et au moins un article peut être expédiée.</p>}
+    {!panel.shipment && panel.manualLocked && !integrated && <p>Réactiver le transporteur intégré pour rapprocher la demande en cours.</p>}
+    {!panel.shipment && panel.ready && integrated && panel.carriers.length > 0 && <>
+      <h3>{integrated.mode === "simulated" ? "Transporteur simulé" : "Transporteur intégré"}</h3>
+      {queued && <p role="status">Création du colis en cours…</p>}
+      {(integrated.status === "FAILED" || integrated.status === "CANCELLED") && <p>{integrated.error === "PROVIDER_REJECTED" ? "Création refusée par le fournisseur." : "Création non confirmée. Relancer le rapprochement."}</p>}
+      {(integrated.mode === "simulated" || panel.carriers.some((carrier) => carrier.id === integrated.carrierId)) &&
+        <form className="account-form management-form" onSubmit={(event) => {
+          event.preventDefault();
+          void applyIntegration("POST", Object.fromEntries(new FormData(event.currentTarget)));
+        }}>
+          {integrated.mode === "simulated" && <label>Transporteur de simulation <select name="carrierId" required>
+            {panel.carriers.map((carrier) => <option key={carrier.id} value={carrier.id}>{carrier.name}</option>)}
+          </select></label>}
+          <button className="secondary-button" disabled={busy || queued}>
+            {integrated.status === "FAILED" || integrated.status === "CANCELLED" ? "Rapprocher la demande" : integrated.mode === "simulated" ? "Créer un colis simulé" : "Créer via le transporteur"}
+          </button>
+        </form>}
+    </>}
   </section>;
 }

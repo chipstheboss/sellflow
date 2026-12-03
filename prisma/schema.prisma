@@ -48,6 +48,7 @@ enum CodStatus {
 enum OrderSource {
   MANUAL
   CSV
+  SHOPIFY
 }
 
 enum HistoryOrigin {
@@ -72,6 +73,7 @@ enum HistoryEvent {
 enum MessageChannel {
   SMS
   EMAIL
+  WHATSAPP
 }
 
 enum MessageKind {
@@ -139,6 +141,7 @@ enum BackgroundJobType {
   SEND_MESSAGE
   REMIND_CUSTOMER
   ASSIGN_AGENT
+  INTEGRATION
 }
 
 enum BackgroundJobStatus {
@@ -436,6 +439,8 @@ model MessageLog {
   status            MessageStatus    @default(QUEUED)
   recipientMasked   String
   providerReference String?
+  providerStatus    String?
+  providerObservedAt DateTime?        @db.Timestamptz(3)
   errorCode         String?
   idempotencyKey    String
   createdAt         DateTime         @default(now()) @db.Timestamptz(3)
@@ -447,6 +452,7 @@ model MessageLog {
   @@unique([companyId, idempotencyKey])
   @@index([companyId, storeId, createdAt])
   @@index([companyId, orderId, createdAt])
+  @@index([companyId, storeId, channel, providerReference])
 }
 
 model AutomationRule {
@@ -512,6 +518,8 @@ model Shipment {
   orderId        String
   carrierId      String
   trackingNumber String
+  integrationKey String?
+  providerObservedAt DateTime? @db.Timestamptz(3)
   shippedAt      DateTime @db.Timestamptz(3)
   createdAt      DateTime @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime @updatedAt @db.Timestamptz(3)
@@ -521,6 +529,7 @@ model Shipment {
   @@unique([companyId, orderId])
   @@unique([companyId, storeId, orderId])
   @@unique([companyId, storeId, carrierId, trackingNumber])
+  @@unique([companyId, storeId, integrationKey])
   @@index([companyId, storeId, shippedAt])
 }
 

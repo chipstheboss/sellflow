@@ -42,7 +42,7 @@ export function messageLog(actor: Actor, companyId: string, filters: Record<stri
     const rows = await tx.messageLog.findMany({
       where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 20, skip: (page - 1) * 20,
       select: { id: true, storeId: true, channel: true, kind: true, status: true, recipientMasked: true, errorCode: true,
-        providerReference: true, createdAt: true, sentAt: true, templateId: true,
+        providerReference: true, providerStatus: true, createdAt: true, sentAt: true, templateId: true,
         order: { select: { id: true, reference: true, confirmationStatus: true, deliveryStatus: true } } },
     });
     const jobs = await tx.backgroundJob.findMany({

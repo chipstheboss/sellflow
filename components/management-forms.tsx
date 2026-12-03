@@ -1,6 +1,7 @@
 "use client";
 
 import { useConfirmation } from "./ui/confirmation";
+import type { MessageChannel } from "@prisma/client";
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -51,10 +52,10 @@ export function CompanyNameForm({ endpoint, name }: { endpoint: string; name: st
 
 type StoreProfile = {
   id: string; name: string; address: string; city: string; contactEmail: string; contactPhone: string;
-  logoUrl: string | null; senderName: string | null; confirmationChannels: TemplateChannel[]; active: boolean;
+  logoUrl: string | null; senderName: string | null; confirmationChannels: MessageChannel[]; active: boolean;
 };
 
-export function StoreForm({ apiBase, pageBase, profile }: { apiBase: string; pageBase: string; profile?: StoreProfile }) {
+export function StoreForm({ apiBase, pageBase, profile, whatsapp }: { apiBase: string; pageBase: string; profile?: StoreProfile; whatsapp?: boolean }) {
   const { save, feedback, busy } = useSave();
   const [logo, setLogo] = useState(profile?.logoUrl ?? "");
   const [fileNotice, setFileNotice] = useState<Feedback | null>(null);
@@ -119,6 +120,9 @@ export function StoreForm({ apiBase, pageBase, profile }: { apiBase: string; pag
           defaultChecked={profile ? profile.confirmationChannels.includes("EMAIL") : true} /> E-mail</label>
         <label className="management-check"><input type="checkbox" name="confirmationChannels" value="SMS"
           defaultChecked={profile?.confirmationChannels.includes("SMS")} /> SMS</label>
+        {(whatsapp || profile?.confirmationChannels.includes("WHATSAPP")) && <label className="management-check">
+          <input type="checkbox" name="confirmationChannels" value="WHATSAPP" defaultChecked={profile?.confirmationChannels.includes("WHATSAPP")} /> WhatsApp
+        </label>}
       </div>
     </fieldset>
     <button className="primary-button" disabled={busy || readingLogo}>{profile ? "Enregistrer la boutique" : "Créer la boutique"}</button>

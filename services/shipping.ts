@@ -4,6 +4,9 @@ import { deliveryLabels, OrderInputError, parisDay, type Delivery } from "@/lib/
 import { carrierCsv, trackingUrl } from "@/lib/orders/shipping";
 import { lockOrder, transitionDelivery } from "./orders";
 import { readyOrderIds, validShippingDetails } from "./shipping-eligibility";
+import { available, carrierBinding, carrierConfig, integrationMode } from "../lib/integrations/config";
+import { carrierBlocksManual, carrierRequest } from "./integration-jobs";
+import { object } from "../lib/integrations/http";
 
 const parisDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris", dateStyle: "short" });
 
@@ -21,8 +24,23 @@ export function shipmentPanel(actor: Actor, companyId: string, orderId: string) 
       where: { companyId, storeId: order.storeId, active: true }, select: { id: true, name: true }, orderBy: { name: "asc" },
     }) : [];
     const shipment = order.shipment;
+    const mode = available("carrier", { companyId, storeId: order.storeId }) ? integrationMode() : "off";
+    const integrated = mode !== "off" || shipment?.integrationKey || ready ? await carrierRequest(tx, companyId, orderId) : null;
+    const manualLocked = Boolean(integrated && !(integrated.status === "FAILED" && integrated.lastErrorCode === "PROVIDER_REJECTED"));
+    const trackingJob = shipment?.integrationKey && mode !== "off" ? await tx.backgroundJob.findFirst({
+      where: { companyId, orderId, type: "INTEGRATION", OR: [
+        { payload: { path: ["action"], equals: "CARRIER_SYNC" } }, { payload: { path: ["action"], equals: "CARRIER_STATUS" } },
+      ] }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { status: true, lastErrorCode: true },
+    }) : null;
+    const configuredCarrierId = mode === "live" ? carrierConfig()?.carrierId : undefined;
     return {
-      ready, carriers, today: parisDate.format(new Date()), status: order.deliveryStatus, collected: order.collectedAmount !== null,
+      ready, carriers, manualLocked, integration: mode === "off" ? null : {
+        mode, status: integrated?.status ?? null, error: integrated?.lastErrorCode ?? null,
+        trackingJob,
+        carrierId: configuredCarrierId,
+        canTrack: Boolean(shipment?.integrationKey && object(integrated?.payload).mode === mode && (!configuredCarrierId || (shipment.carrierId === configuredCarrierId
+          && object(object(integrated?.payload).data).binding === carrierBinding()))),
+      }, today: parisDate.format(new Date()), status: order.deliveryStatus, collected: order.collectedAmount !== null,
       shipment: shipment && {
         carrier: shipment.carrier.name, number: shipment.trackingNumber, date: parisDate.format(shipment.shippedAt),
         link: trackingUrl(shipment.carrier.trackingUrlTemplate, shipment.trackingNumber, shipment.carrier.websiteUrl),
@@ -47,6 +65,7 @@ export async function recordShipment(actor: Actor, companyId: string, orderId: s
       throw error;
     }
     const order = await lockOrder(tx, companyId, orderId);
+    if (await carrierBlocksManual(tx, companyId, orderId)) throw new AccessError(409, "Une demande transporteur intégrée doit être rapprochée avant la saisie manuelle.");
     if (order.confirmationStatus !== "CONFIRMED" || order.deliveryStatus !== "NOT_SHIPPED" || order.shipment
       || !await validShippingDetails(tx, companyId, orderId)) {
       throw new AccessError(409, "Cette commande ne peut pas être expédiée.");
@@ -84,7 +103,9 @@ export function updateShipmentStatus(actor: Actor, companyId: string, orderId: s
     if (target === "NOT_SHIPPED" || (!correction && target === "SHIPPED")) throw new AccessError(409, "Transition de livraison interdite.");
     const note = correction && typeof body.reason === "string" ? body.reason.trim() : null;
     if (note?.includes("\u0000")) throw new AccessError(400, "Motif de correction invalide.");
-    return transitionDelivery(tx, companyId, orderId, target, { actorMembershipId: membership.id, origin: "MERCHANT", note }, { expected, correction });
+    const result = await transitionDelivery(tx, companyId, orderId, target, { actorMembershipId: membership.id, origin: "MERCHANT", note }, { expected, correction });
+    if (result.changed) await tx.shipment.updateMany({ where: { companyId, orderId, integrationKey: { not: null } }, data: { providerObservedAt: new Date() } });
+    return result;
   });
 }
 

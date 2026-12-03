@@ -124,7 +124,7 @@ export async function OrderDetailPage({ companyId, orderId, role, created }: {
     {created === "1" && <p className="management-success" role="status">Commande créée.</p>}
     <section className="management-section">
       <h2>Suivi de la commande</h2>
-      <p>{order.store.name} · {date.format(order.createdAt)} · {order.source === "CSV" ? "Import CSV" : "Saisie manuelle"}</p>
+      <p>{order.store.name} · {date.format(order.createdAt)} · {order.source === "SHOPIFY" ? "Shopify" : order.source === "CSV" ? "Import CSV" : "Saisie manuelle"}</p>
       {order.externalReference && <p>Référence externe · {order.externalReference}</p>}
       <ul className="order-statuses">
         <li><StatusBadge status={order.confirmationStatus}>Confirmation · {confirmationLabels[order.confirmationStatus]}</StatusBadge></li>

@@ -1,3 +1,4 @@
+import type { MessageChannel } from "@prisma/client";
 import { AccessError } from "@/lib/auth/access";
 import { templateChannels, templateKinds, templateVariables, type TemplateChannel, type TemplateKind } from "@/lib/management/config";
 
@@ -52,8 +53,8 @@ export function parseStore(body: Record<string, unknown>) {
   const contactPhone = textField(body.contactPhone, "Le téléphone", 8, 30).replace(/[\s().-]/g, "");
   if (!/^\+?\d{8,15}$/.test(contactPhone)) throw new AccessError(400, "Numéro de téléphone invalide.");
   const channels = body.confirmationChannels;
-  if (!Array.isArray(channels) || !channels.length || channels.length > 2 ||
-      channels.some((channel) => !templateChannels.includes(channel))) {
+  if (!Array.isArray(channels) || !channels.length || channels.length > 3 ||
+      channels.some((channel) => channel !== "WHATSAPP" && !templateChannels.includes(channel))) {
     throw new AccessError(400, "Sélectionnez au moins un canal de confirmation valide.");
   }
   return {
@@ -64,7 +65,7 @@ export function parseStore(body: Record<string, unknown>) {
     contactPhone,
     logoUrl: logo(body.logoUrl),
     senderName: optionalText(body.senderName, "Le nom d’expéditeur", 60),
-    confirmationChannels: [...new Set<TemplateChannel>(channels)],
+    confirmationChannels: [...new Set<MessageChannel>(channels)],
   };
 }
 

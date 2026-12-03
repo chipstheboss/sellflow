@@ -6,6 +6,9 @@ import { templateChannels, templateKinds, templateLabels } from "@/lib/managemen
 import { storeSettings } from "@/services/management";
 import { automationSettings } from "@/services/automation-settings";
 import { AutomationPanel } from "@/components/automation-panel";
+import { IntegrationPanel } from "@/components/integration-panel";
+import { integrationOverview } from "@/services/integrations";
+import { integrationMode } from "@/lib/integrations/config";
 
 export const dynamic = "force-dynamic";
 
@@ -23,8 +26,11 @@ export default async function StoreManagement(
   const apiBase = `/api/companies/${encodeURIComponent(companyId)}/stores`;
   const detail = await privatePage(page, (actor) => storeId === "nouvelle"
     ? tenantAccess(actor, companyId, ["MERCHANT"], async () => null)
-    : Promise.all([storeSettings(actor, companyId, storeId), automationSettings(actor, companyId, storeId)]));
-  const [store, automations] = detail ?? [null, null];
+    : Promise.all([
+      storeSettings(actor, companyId, storeId), automationSettings(actor, companyId, storeId),
+      integrationMode() === "off" ? null : integrationOverview(actor, companyId, storeId),
+    ]));
+  const [store, automations, integrations] = detail ?? [null, null, null];
   const endpoint = `${apiBase}/${encodeURIComponent(storeId)}`;
 
   return <PrivateFrame title={store?.name ?? "Nouvelle boutique"}>
@@ -34,7 +40,7 @@ export default async function StoreManagement(
       <div className="management-actions management-between"><h2 id="profile-heading">Profil de la boutique</h2>
         {store && <span>{store.active ? "Active" : "Désactivée"}</span>}
       </div>
-      <StoreForm apiBase={apiBase} pageBase={pageBase} profile={store ?? undefined} />
+      <StoreForm apiBase={apiBase} pageBase={pageBase} profile={store ?? undefined} whatsapp={integrations?.whatsapp} />
       {store && <ToggleStore endpoint={endpoint} active={store.active} />}
     </section>
     {store && <>
@@ -62,7 +68,8 @@ export default async function StoreManagement(
           })}
         </div>)}
       </section>
-      {automations && <AutomationPanel api={`${endpoint}/automations`} ordersPage={`${merchantHome}/commandes`} initial={automations} />}
+      {integrations && <IntegrationPanel api={`${endpoint}/integrations`} data={integrations} />}
+      {automations && <AutomationPanel api={`${endpoint}/automations`} ordersPage={`${merchantHome}/commandes`} initial={automations} whatsapp={integrations?.whatsapp} />}
     </>}
   </PrivateFrame>;
 }

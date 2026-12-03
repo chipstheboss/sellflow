@@ -38,4 +38,4 @@ La version Next.js 16 fonctionne dans l’instance locale Batistar. La demande d
 - Six tests Playwright ciblés ont repassé sur la stack de recette avec Edge et des sessions jetables. Ils couvrent l’accueil, l’accès par rôle, la confirmation via Mailpit ou SMS simulé et le scénario COD à 249 MAD. Le véritable échange Google reste celui de la recette Batistar.
 - Les onze [diagrammes PlantUML](docs/uml/README.md) ont été rendus en SVG. Le [guide de démo](DEMO_GUIDE.md) déroule le cas COD en dix minutes. Les [questions de soutenance](PRESENTATION_QA.md) couvrent le produit, l’architecture et les résultats.
 
-Avant de publier, vérifier sur l’environnement déployé le callback Google HTTPS, les secrets d’exécution et la procédure de sauvegarde et de restauration. Le prompt 16 couvre les intégrations V2.
+Avant de publier, vérifier sur l’environnement déployé le callback Google HTTPS, les secrets d’exécution et la procédure de sauvegarde et de restauration. La [recette V2](PROJECT_STATUS.md) et son [guide d’intégration](docs/integrations.md) sont documentés séparément.

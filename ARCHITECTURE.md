@@ -56,6 +56,12 @@ Utiliser des clés étrangères tenant compte de l’espace pour les relations s
 - Fixer avant implémentation du CSV la reprise d’une ligne corrigée sans référence externe, en conservant son identité dans le lot. Définir avant F5 la stratégie si aucun agent n’est disponible. Définir avant F8 le fuseau des bornes de cohorte et des séries quotidiennes, ainsi que le dénominateur des parts d’échecs et de retours.
 - En V2, reprendre les séquences du rapport pour la réception d’événements authentifiés, la déduplication avant accusé, la conservation des références de demande et le rapprochement des expéditions incertaines.
 
+## Intégrations V2
+
+Les webhooks Shopify, WhatsApp et transporteur vérifient la signature avant de persister les identifiants et champs utiles dans `BackgroundJob`. Le worker Bull réutilise les intentions durables et le contexte transactionnel d’entreprise. Les références externes Shopify, les identifiants fournisseur des messages et la référence de création du colis permettent de relier les mises à jour à la boutique concernée. La création API et la saisie manuelle du colis partagent le verrou de la commande.
+
+La [configuration V2](docs/integrations.md) détaille les modes désactivé, simulé et connecté. Le mode connecté associe les fournisseurs configurés à une boutique de l’instance.
+
 ## Réutilisation de l’existant
 
 La base externe contient des routes NextAuth, Shopify, analytics et Stripe, un schéma Prisma et des consommateurs Bull. Le modèle Prisma visible est orienté utilisateur et intégrations, sans modèles d’appartenance, boutique, expédition ou reversement. Vérifier l’écart entre migrations et schéma avant évolution. Préserver les fonctionnalités existantes lors de la reprise. Isoler le parcours COD et auditer le cloisonnement avant toute réutilisation directe d’une route ou d’un agrégat existant.

@@ -8,6 +8,10 @@ import { lockOrder, transitionConfirmation } from "../services/orders";
 import { RetryableJobError, type ClaimedJob } from "./jobs";
 import { eligibleMessage, resendKey } from "../lib/messages";
 import { notifyMerchants } from "../services/notification-events";
+import { available, integrationMode } from "../lib/integrations/config";
+import { eventKey, ProviderError } from "../lib/integrations/http";
+import { sendWhatsapp } from "../lib/integrations/whatsapp";
+import { enqueueIntegration } from "../services/integration-jobs";
 
 type Outcome = "SENT" | "FAILED" | "UNCERTAIN" | "SKIPPED";
 const terminal = ["CONFIRMED", "CANCELLED", "NO_ANSWER"];
@@ -53,12 +57,14 @@ async function reserve(job: ClaimedJob, kind: MessageKind, channel: MessageChann
     // A transient retry keeps the original channel and reuses the journal row.
     channel = previous?.channel ?? channel;
     const order = await tx.order.findUniqueOrThrow({ where: { id: job.orderId }, include: { customer: true, store: true } });
-    const enabled = order.store.confirmationChannels.includes(channel);
+    const enabled = order.store.confirmationChannels.includes(channel)
+      && (channel !== "WHATSAPP" || available("whatsapp", job));
     const template = await tx.messageTemplate.findUnique({
       where: { companyId_storeId_channel_kind: { companyId: job.companyId, storeId: job.storeId, channel, kind } },
     });
-    const recipient = channel === "SMS" ? order.customer.phone : order.customer.email;
-    const valid = recipient && (channel === "SMS" ? /^\+?\d{8,15}$/.test(recipient) : /^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(recipient));
+    const phoneChannel = channel !== "EMAIL";
+    const recipient = phoneChannel ? order.customer.phone : order.customer.email;
+    const valid = recipient && (phoneChannel ? /^\+?\d{8,15}$/.test(recipient) : /^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(recipient));
     const recipientMasked = maskRecipient(channel, recipient);
     const state = { recipientMasked, status: valid && enabled ? "UNCERTAIN" as const : "FAILED" as const,
       errorCode: !enabled ? "CHANNEL_DISABLED" : valid ? "SEND_IN_PROGRESS" : "RECIPIENT_UNAVAILABLE", templateId: template?.id ?? null };
@@ -87,7 +93,7 @@ async function reserve(job: ClaimedJob, kind: MessageKind, channel: MessageChann
     const values = { confirmationLink, customerName: order.customer.name, reference: order.reference,
       storeName: order.store.name, codAmount: order.codAmount.toFixed(2) };
     const body = template?.body ?? defaultTemplateBodies[kind];
-    return { id: log.id, tokenId, channel, recipient, recipientMasked, sender: order.store.senderName ?? order.store.name,
+    return { id: log.id, tokenId, channel, recipient, recipientMasked, confirmationLink, sender: order.store.senderName ?? order.store.name,
       subject: render(template?.subject ?? templateLabels[kind], values),
       text: render(kind === "THANK_YOU" || /\{\{\s*confirmationLink\s*\}\}/.test(body) ? body : body + "\n\n{{confirmationLink}}", values) };
   });
@@ -97,15 +103,22 @@ export async function sendOrderMessage(job: ClaimedJob, kind: MessageKind, chann
   const message = await reserve(job, kind, channel);
   if ("outcome" in message) return message.outcome ?? "FAILED";
   let providerReference: string;
+  const simulateWhatsapp = message.channel === "WHATSAPP" && integrationMode() === "simulated";
   try {
-    providerReference = message.channel === "SMS"
-      ? sendSimulatedSms(message.id, { sender: message.sender, text: message.text, recipientMasked: message.recipientMasked })
-      : await sendConfirmationEmail(message.recipient, message.subject, message.text, message.id);
+    if (message.channel === "SMS" || simulateWhatsapp) {
+      const reference = sendSimulatedSms(message.id, { sender: message.sender, text: message.text, recipientMasked: message.recipientMasked });
+      providerReference = simulateWhatsapp ? reference.replace("sms-", "whatsapp-") : reference;
+    } else if (message.channel === "WHATSAPP") {
+      providerReference = await sendWhatsapp(message.recipient, kind, message.confirmationLink);
+    } else {
+      providerReference = await sendConfirmationEmail(message.recipient, message.subject, message.text, message.id);
+    }
   } catch (error) {
     const smtp = error as { code?: string; command?: string; responseCode?: number };
     const envelope = smtp.code === "EENVELOPE" && typeof smtp.responseCode === "number";
-    const refused = envelope || (smtp.code === "ECONNECTION" && smtp.command === "CONN");
-    const temporary = refused && (!envelope || (smtp.responseCode! >= 400 && smtp.responseCode! < 500));
+    const refused = message.channel === "WHATSAPP" ? error instanceof ProviderError && !error.retryable
+      : envelope || (smtp.code === "ECONNECTION" && smtp.command === "CONN");
+    const temporary = message.channel === "EMAIL" && refused && (!envelope || (smtp.responseCode! >= 400 && smtp.responseCode! < 500));
     const retry = temporary && job.attempts < job.maxAttempts;
     await withCompany(job.companyId, async (tx) => {
       if (refused && message.tokenId) await tx.confirmationToken.update({ where: { id: message.tokenId }, data: { revokedAt: new Date() } });
@@ -121,7 +134,18 @@ export async function sendOrderMessage(job: ClaimedJob, kind: MessageKind, chann
 
   await withCompany(job.companyId, async (tx) => {
     const order = await lockOrder(tx, job.companyId, job.orderId);
-    await tx.messageLog.update({ where: { id: message.id }, data: { status: "SENT", sentAt: new Date(), providerReference, errorCode: null } });
+    const now = new Date();
+    await tx.messageLog.update({ where: { id: message.id }, data: {
+      status: "SENT", sentAt: now, providerReference, errorCode: null,
+      providerStatus: message.channel === "WHATSAPP" ? "sent" : undefined,
+    } });
+    if (simulateWhatsapp) {
+      await enqueueIntegration(tx, { companyId: job.companyId, storeId: job.storeId }, [{
+        mode: "simulated", orderId: job.orderId, action: "WHATSAPP_STATUS",
+        key: eventKey("whatsapp-demo", providerReference, "delivered"),
+        data: { reference: providerReference, status: "delivered", observedAt: now.toISOString() },
+      }]);
+    }
     if (kind === "CONFIRMATION" && order.confirmationStatus === "TO_PROCESS") {
       await transitionConfirmation(tx, job.companyId, job.orderId, "PENDING", {
         actorMembershipId: null, origin: "SYSTEM", note: "Demande de confirmation envoyée.",
@@ -149,7 +173,7 @@ export async function processConfirmation(job: ClaimedJob) {
     return;
   }
   const channels = Array.isArray(job.payload.channels)
-    ? [...new Set(job.payload.channels.filter((channel): channel is MessageChannel => channel === "EMAIL" || channel === "SMS"))] : [];
+    ? [...new Set(job.payload.channels.filter((channel): channel is MessageChannel => channel === "EMAIL" || channel === "SMS" || channel === "WHATSAPP"))] : [];
   let retry: RetryableJobError | undefined;
   for (const channel of channels) {
     try { await sendOrderMessage(job, "CONFIRMATION", channel); } catch (error) {

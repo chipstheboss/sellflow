@@ -8,6 +8,7 @@ import { inspectHealth } from "../services/health";
 import { smsPreview } from "../lib/confirmation/messages";
 import { processConfirmation } from "./confirmation";
 import { processAutomation } from "./automation";
+import { processIntegration } from "./integrations";
 import { claimJob, closeDispatcher, orderJobName, pendingJobs, retryJob } from "./jobs";
 
 const queue = createQueue();
@@ -19,7 +20,10 @@ queue.process(probeJob, async () => {
 });
 queue.process(orderJobName, 4, async (queued) => {
   const job = await claimJob(queued.data);
-  if (!job) return;
+  if (!job) {
+    await processIntegration(queued.data);
+    return;
+  }
   try {
     if (job.purpose === "ORDER_CONFIRMATION") await processConfirmation(job);
     else await processAutomation(job);

@@ -59,7 +59,7 @@ $verification | docker compose exec -T postgres sh -ec 'psql -X -v ON_ERROR_STOP
 $verification | docker compose exec -T postgres sh -ec 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$1"' sh $restored
 ```
 
-Avec le seed seul et le schéma de la recette V1, les deux bases doivent renvoyer 11 migrations et 6 commandes. Contrôler aussi l’historique et les montants avant de faire pointer une instance vers la nouvelle base. Pour utiliser cette copie, arrêter les écritures sur l’ancienne instance, renseigner le nom de la base restaurée dans `POSTGRES_DB` et relancer Compose pour recréer les services avec les nouvelles connexions.
+Avec le seed seul, les deux bases doivent renvoyer six commandes et le même nombre de migrations appliquées. La recette V1 en avait onze. La V2 en ajoute deux. Contrôler aussi l’historique et les montants avant de faire pointer une instance vers la nouvelle base. Pour utiliser cette copie, arrêter les écritures sur l’ancienne instance, renseigner le nom de la base restaurée dans `POSTGRES_DB` et relancer Compose pour recréer les services avec les nouvelles connexions.
 
 Les rôles du cluster, les secrets `.env`, la file Redis et la boîte Mailpit suivent leur propre procédure de récupération. Les intentions des jobs PostgreSQL font partie de l’archive. Une répétition de la restauration sur une stack isolée avec des canaux de test permet de contrôler la reprise sans expédier de messages aux clients.
 

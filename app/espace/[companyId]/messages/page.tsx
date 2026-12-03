@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PrivateFrame } from "@/components/private-frame";
 import { ResendMessage } from "@/components/message-actions";
 import { AccessError, privatePage, rolePath } from "@/lib/auth/access";
-import { messageChannels, messageErrors, messageKinds, messageStatuses } from "@/lib/messages";
+import { externalMessageStatus, messageChannels, messageErrors, messageKinds, messageStatuses } from "@/lib/messages";
 import { messageLog } from "@/services/message-log";
 import { StatusBadge } from "@/components/ui/status-badge";
 
@@ -69,7 +69,7 @@ export default async function Page(
           <td>{message.recipientMasked}</td>
           <td><time dateTime={message.createdAt.toISOString()}>{date.format(message.createdAt)}</time>
             {message.sentAt && <p>Envoyé {date.format(message.sentAt)}</p>}</td>
-          <td><StatusBadge status={message.status}>{messageStatuses[message.status]}</StatusBadge>
+          <td><StatusBadge status={message.status}>{externalMessageStatus(message.providerStatus) ?? messageStatuses[message.status]}</StatusBadge>
             {message.errorCode && <p>{messageErrors[message.errorCode] ?? "Erreur d’envoi"}</p>}
             {message.providerReference && <p>Réf. masquée {message.providerReference}</p>}</td>
           <td>{message.resendStatus ? <span role="status">{resendLabels[message.resendStatus]}</span> : message.canResend

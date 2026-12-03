@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { Prisma, type ConfirmationStatus, type DeliveryStatus, type HistoryOrigin } from "@prisma/client";
-import { AccessError, tenantAccess, type Actor, type TenantContext } from "@/lib/auth/access";
+import { Prisma, type ConfirmationStatus, type DeliveryStatus, type HistoryOrigin, type OrderSource } from "@prisma/client";
+import { AccessError, tenantAccess, type Actor } from "@/lib/auth/access";
 import { canConfirm, OrderInputError, orderInput } from "@/lib/orders/rules";
 import { deliveryTargets } from "@/lib/orders/shipping";
 import { notifyMerchants } from "./notification-events";
 import { cancelUnanswered, enqueueRules } from "./automation-intents";
+import { carrierBlocksManual } from "./integration-jobs";
 
 export type OrderInput = ReturnType<typeof orderInput>;
 
@@ -31,7 +32,7 @@ export async function activeStore(tx: Prisma.TransactionClient, companyId: strin
   if (!rows.length) throw new AccessError(404, "Boutique active introuvable.");
 }
 
-export async function insertOrder(tx: Prisma.TransactionClient, context: TenantContext, storeId: string, data: OrderInput, source: "MANUAL" | "CSV") {
+export async function insertOrder(tx: Prisma.TransactionClient, context: { company: { id: string }; membership: { id: string } | null }, storeId: string, data: OrderInput, source: OrderSource) {
   const companyId = context.company.id;
   const { customer, items, ...fields } = data;
   const row = await tx.customer.create({ data: { companyId, ...customer }, select: { id: true } });
@@ -44,9 +45,9 @@ export async function insertOrder(tx: Prisma.TransactionClient, context: TenantC
   });
   await tx.orderHistory.create({
     data: {
-      companyId, orderId: order.id, actorMembershipId: context.membership.id, origin: "MERCHANT", event: "CREATED",
+      companyId, orderId: order.id, actorMembershipId: context.membership?.id, origin: context.membership ? "MERCHANT" : "SYSTEM", event: "CREATED",
       idempotencyKey: "created", nextConfirmation: "TO_PROCESS", nextDelivery: "NOT_SHIPPED", nextCod: "NOT_COLLECTED",
-      note: source === "CSV" ? "Commande importée par CSV." : "Commande saisie manuellement.",
+      note: source === "SHOPIFY" ? "Commande importée depuis Shopify." : source === "CSV" ? "Commande importée par CSV." : "Commande saisie manuellement.",
     },
   });
   await enqueueRules(tx, { companyId, storeId, orderId: order.id }, "ORDER_CREATED");
@@ -88,8 +89,8 @@ export function updateOrder(actor: Actor, companyId: string, orderId: string, bo
       if (typeof body.internalNote !== "string" || body.internalNote.length > 2000) throw new AccessError(400, "Note invalide.");
       await tx.order.update({ where: { id: orderId }, data: { internalNote: body.internalNote.trim() || null } });
     } else {
-      if (order.deliveryStatus !== "NOT_SHIPPED" || order.shipment) {
-        throw new AccessError(409, "Les coordonnées, les lignes et le montant sont verrouillés après expédition.");
+      if (order.deliveryStatus !== "NOT_SHIPPED" || order.shipment || await carrierBlocksManual(tx, companyId, orderId)) {
+        throw new AccessError(409, "Les coordonnées, les lignes et le montant sont verrouillés pendant la réservation du colis ou après expédition.");
       }
       const { customer, items, ...fields } = parseOrder(body);
       await lockReference(tx, companyId, order.storeId, fields.externalReference);

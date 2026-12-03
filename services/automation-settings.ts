@@ -42,7 +42,7 @@ export function saveAutomationSettings(actor: Actor, companyId: string, storeId:
       if (!input || typeof input !== "object") throw new AccessError(400, "Configuration de règle manquante.");
       const { active, delayMinutes, channel } = input as Record<string, unknown>;
       if (typeof active !== "boolean" || typeof delayMinutes !== "number" || !Number.isInteger(delayMinutes)
-        || delayMinutes < 0 || delayMinutes > 43200 || (channel !== null && channel !== "EMAIL" && channel !== "SMS")
+        || delayMinutes < 0 || delayMinutes > 43200 || (channel !== null && channel !== "EMAIL" && channel !== "SMS" && channel !== "WHATSAPP")
         || (!rule.message && channel !== null)) {
         throw new AccessError(400, "Chaque délai doit être un entier de 0 à 43 200 minutes.");
       }

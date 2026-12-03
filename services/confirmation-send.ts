@@ -24,9 +24,11 @@ export async function confirmationJournal(tx: Prisma.TransactionClient, companyI
   const messages = await tx.messageLog.findMany({
     where: { companyId, orderId },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: { id: true, kind: true, channel: true, status: true, recipientMasked: true, providerReference: true, errorCode: true, createdAt: true, sentAt: true },
+    select: { id: true, kind: true, channel: true, status: true, recipientMasked: true, providerReference: true, providerStatus: true, errorCode: true, createdAt: true, sentAt: true },
   });
-  return { job, messages: messages.map(safeMessageLog) };
+  return { job, messages: messages.map((message) => ({ ...safeMessageLog(message), previewAvailable:
+    message.channel === "SMS" || (message.channel === "WHATSAPP" && message.providerReference?.startsWith("whatsapp-simulated-") === true),
+  })) };
 }
 
 export function readJournal(actor: Actor, companyId: string, orderId: string) {
@@ -41,7 +43,9 @@ export function readJournal(actor: Actor, companyId: string, orderId: string) {
 export async function readSmsPreview(actor: Actor, companyId: string, orderId: string, messageId: string) {
   await tenantAccess(actor, companyId, ["MERCHANT"], async (tx) => {
     const record = await tx.messageLog.findFirst({
-      where: { companyId, orderId, id: messageId, channel: "SMS", status: "SENT" }, select: { id: true },
+      where: { companyId, orderId, id: messageId, status: "SENT", OR: [
+        { channel: "SMS" }, { channel: "WHATSAPP", providerReference: { startsWith: "whatsapp-simulated-" } },
+      ] }, select: { id: true },
     });
     if (!record) throw new AccessError(404, "SMS introuvable.");
   });
@@ -63,5 +67,5 @@ export async function readSmsPreview(actor: Actor, companyId: string, orderId: s
 
 export function maskRecipient(channel: MessageChannel, address: string | null) {
   if (!address) return "—";
-  return channel === "SMS" ? `••••${address.slice(-2)}` : `${address[0]}•••@•••`;
+  return channel !== "EMAIL" ? `••••${address.slice(-2)}` : `${address[0]}•••@•••`;
 }

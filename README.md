@@ -113,7 +113,7 @@ Pour Playwright, utiliser une stack locale de recette et installer Chromium avec
 
 ## Limites V1 et perspectives
 
-La livraison se pilote manuellement et les reversements saisis représentent des opérations effectuées auprès du transporteur. En développement, les e-mails restent dans Mailpit et les SMS sont simulés. Le COD est en MAD. La V2 prévoit Shopify et les autres sources de commandes, WhatsApp, les API et webhooks transporteurs, les frais et corrections comptables, les abonnements, l’IA et les campagnes marketing.
+La livraison se pilote manuellement et les reversements saisis représentent des opérations effectuées auprès du transporteur. En développement, les e-mails restent dans Mailpit et les SMS sont simulés. Le COD est en MAD. Les [intégrations V2](docs/integrations.md) ajoutent Shopify, WhatsApp et un adaptateur transporteur, avec un mode de simulation local. Les autres plateformes, les frais et corrections comptables, les abonnements, l’IA et les campagnes marketing restent des perspectives.
 
 ## Documentation
 
@@ -121,4 +121,4 @@ La livraison se pilote manuellement et les reversements saisis représentent des
 - [Architecture](ARCHITECTURE.md), [modèle de données](docs/base-de-donnees.md), [plan de réalisation](IMPLEMENTATION_PLAN.md) et [état du projet](PROJECT_STATUS.md).
 - [Authentification](docs/authentification.md), [entreprises, boutiques et équipes](docs/gestion-entreprise.md), [commandes et CSV](docs/commandes-cod.md), [confirmation](docs/confirmation.md) et [automatisations](docs/automatisations.md).
 - [Livraisons](docs/livraisons.md), [finances](docs/finances.md), [tableau de bord](docs/tableau-de-bord.md), [notifications et administration](docs/notifications-administration.md), [interface et accessibilité](docs/interface.md).
-- [Développement](docs/developpement.md), [sauvegarde et restauration](docs/sauvegarde-restauration.md) et [consignes de contribution](AGENTS.md).
+- [Développement](docs/developpement.md), [sauvegarde et restauration](docs/sauvegarde-restauration.md), [intégrations V2](docs/integrations.md) et [consignes de contribution](AGENTS.md).

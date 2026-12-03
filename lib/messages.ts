@@ -6,7 +6,15 @@ export const messageKinds: Record<MessageKind, string> = {
 export const messageStatuses: Record<MessageStatus, string> = {
   QUEUED: "En attente", SENT: "Envoyé", FAILED: "Échec", UNCERTAIN: "Résultat incertain",
 };
-export const messageChannels = { SMS: "SMS", EMAIL: "E-mail" };
+export const messageChannels = { SMS: "SMS", EMAIL: "E-mail", WHATSAPP: "WhatsApp" };
+
+const externalStatuses: Record<string, string> = {
+  sent: "Accepté par WhatsApp", failed: "Échec WhatsApp", delivered: "Distribué", read: "Lu",
+};
+
+export function externalMessageStatus(value: string | null) {
+  return value && Object.hasOwn(externalStatuses, value) ? externalStatuses[value] : null;
+}
 export const messageErrors: Record<string, string> = {
   RECIPIENT_UNAVAILABLE: "Destinataire absent ou invalide",
   SEND_IN_PROGRESS: "Envoi commencé, résultat non confirmé",
