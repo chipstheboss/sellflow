@@ -216,7 +216,22 @@ async function prepareDashboard(run: string) {
   });
 }
 
+async function prepareOperations(run: string) {
+  if (!/^auth-test-[a-f\d-]{36}$/.test(run)) throw new Error("Invalid fixture ID");
+  const companyId = `${run}-company`;
+  await db.$transaction(async (tx) => {
+    await tx.company.update({ where: { id: companyId }, data: { name: `Recette opérations ${run}` } });
+    await tx.membership.create({ data: { companyId, id: `${run}-ops-member`, userId: `${run}-invitee`, role: "MERCHANT" } });
+    await tx.messageLog.create({ data: {
+      id: `${run}-uncertain`, companyId, storeId: `${run}-store`, orderId: `${run}-assigned`, kind: "CONFIRMATION",
+      channel: "SMS", status: "UNCERTAIN", recipientMasked: "+212600000091", providerReference: "https://private.example.test/token#SECRET",
+      errorCode: "Private error for confidential@example.test", idempotencyKey: `confirmation:${run}-assigned:SMS`,
+    } });
+  });
+}
+
 (action ? (mode === "verify-store" ? verifyDisabledStore(action) : mode === "prepare-orders" ? prepareOrders(action)
+  : mode === "prepare-operations" ? prepareOperations(action)
   : mode === "prepare-dashboard" ? prepareDashboard(action)
   : mode === "prepare-confirmation" ? prepareConfirmation(action) : mode === "verify-confirmation" ? verifyConfirmation(action)
   : cleanup(action)) : setup()).catch((error: unknown) => {

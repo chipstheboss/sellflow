@@ -5,11 +5,15 @@ import { PrivateFrame } from "./private-frame";
 import { privatePage, rolePath } from "@/lib/auth/access";
 import { orderList } from "@/services/order-access";
 import { notifications } from "@/services/automation-settings";
+import { unreadNotifications } from "@/services/notifications";
+import { notificationLabels } from "@/lib/messages";
 
 export async function CompanyWorkspace({ companyId, role }: { companyId: string; role: MembershipRole }) {
-  const { listing, alerts } = await privatePage(rolePath(companyId, role), async (actor) => {
+  const { listing, alerts, unread } = await privatePage(rolePath(companyId, role), async (actor) => {
     const listing = await orderList(actor, companyId, [role]);
-    return { listing, alerts: role === "MERCHANT" ? await notifications(actor, companyId) : [] };
+    const [alerts, unread] = role === "MERCHANT"
+      ? await Promise.all([notifications(actor, companyId), unreadNotifications(actor, companyId)]) : [[], 0] as const;
+    return { listing, alerts, unread };
   });
   const { company, orders } = listing;
   return <PrivateFrame title={company.name}>
@@ -20,12 +24,15 @@ export async function CompanyWorkspace({ companyId, role }: { companyId: string;
       {role === "MERCHANT" && <Link href={`${rolePath(companyId, role)}/finances`}>Finances</Link>}
       {role === "MERCHANT" && <Link href={`${rolePath(companyId, role)}/pilotage`}>Tableau de bord</Link>}
       {role === "MERCHANT" && <Link href={`${rolePath(companyId, role)}/gestion`}>Gérer l’entreprise</Link>}
+      {role === "MERCHANT" && <>
+        <Link href={`${rolePath(companyId, role)}/notifications`}>Notifications ({unread} non {unread === 1 ? "lue" : "lues"})</Link>
+        <Link href={`${rolePath(companyId, role)}/messages`}>Journal des messages</Link>
+      </>}
     </nav>
     {role === "MERCHANT" && alerts.length > 0 && <section className="workspace-section">
       <h2>Notifications</h2>
       <ul className="space-list">{alerts.map((notification) => <li key={notification.id}>
-        <span>{notification.type === "ORDER_CONFIRMED" ? "Commande confirmée" : notification.type === "ORDER_CANCELLED" ? "Commande annulée"
-          : notification.type === "ORDER_NO_ANSWER" ? "Commande sans réponse" : "Échec d’envoi"}</span>
+        <span>{notificationLabels[notification.type]}</span>
         <Link href={`${rolePath(companyId, role)}/commandes/${notification.order.id}`}>{notification.order.reference}</Link>
       </li>)}</ul>
     </section>}

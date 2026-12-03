@@ -86,7 +86,7 @@ test("store automations send, remind, assign, close, notify and thank once", asy
   await expect.poll(async () => (await state(confirmed)).history.map((event: { note: string | null }) => event.note))
     .toContain("Prête à expédier · exécutée");
   await expect.poll(async () => (await (await request.get(`${root}/notifications`, { headers: auth() })).json())
-    .map((notification: { type: string }) => notification.type).sort()).toEqual(["ORDER_CANCELLED", "ORDER_CONFIRMED"]);
+    .map((notification: { type: string }) => notification.type).sort()).toEqual(["ORDER_CANCELLED", "ORDER_CONFIRMED", "ORDER_NO_ANSWER"]);
 
   const storePage = await browser.newContext();
   try {

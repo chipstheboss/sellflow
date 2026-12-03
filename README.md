@@ -20,6 +20,7 @@ SellFlow est un SaaS de gestion des commandes avec paiement à la livraison (COD
 - [Préparation et suivi des livraisons](docs/livraisons.md)
 - [Encaissements et reversements COD](docs/finances.md)
 - [Tableau de bord et définitions des indicateurs](docs/tableau-de-bord.md)
+- [Notifications, journal et administration](docs/notifications-administration.md)
 - [Plan de réalisation](IMPLEMENTATION_PLAN.md)
 - [État du projet](PROJECT_STATUS.md)
 - [Consignes de contribution](AGENTS.md)

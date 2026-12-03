@@ -145,6 +145,7 @@ export async function OrderDetailPage({ companyId, orderId, role, created }: {
     {options && <>
       <section className="management-section" aria-label="Journal des confirmations">
         <h2>Journal des confirmations</h2>
+        <Link href={`${rolePath(companyId, role)}/messages?order=${encodeURIComponent(order.id)}`}>Ouvrir le journal des messages</Link>
         <ConfirmationJournal api={`${api}/${order.id}/confirmation`} sendable={order.confirmationStatus === "TO_PROCESS" || order.confirmationStatus === "PENDING"} />
       </section>
       <section className="management-section">

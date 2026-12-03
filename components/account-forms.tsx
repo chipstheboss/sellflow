@@ -114,6 +114,9 @@ export function CompanyStatusButton({ companyId, status }: { companyId: string; 
   return (
     <div>
       <button className="secondary-button" disabled={busy} onClick={async () => {
+        if (!window.confirm(target === "SUSPENDED"
+          ? "Suspendre cet espace ? Ses opérations seront bloquées et ses tâches seront reportées."
+          : "Réactiver cet espace et reprendre ses tâches ?")) return;
         setBusy(true);
         setError("");
         try {

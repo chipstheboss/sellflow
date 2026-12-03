@@ -1,5 +1,14 @@
 # État du projet
 
+## 3 décembre 2026 — F9 et F10, notifications, journal et administration
+
+- Centre privé et compteur de non-lues par commerçant. Lecture individuelle ou groupée. Les notifications couvrent la confirmation, l’annulation, la clôture sans réponse et les envois en échec ou incertains.
+- Journal filtrable par boutique, période, état et canal. Destinataires et références fournisseur masqués, erreurs filtrées. Un renvoi conserve la trace initiale et possède une intention unique. Le risque de doublon doit être confirmé lorsque le client a pu recevoir le message.
+- Administration avec recherche, filtre et statistiques globales des espaces. Les protections serveur séparent l’administration des commandes et clients. Le report des tâches pendant une suspension et leur reprise après réactivation ont été vérifiés.
+- Migration `20261204010000_message_resends` appliquée, `db:status` à jour. ESLint, TypeScript, 28 tests Vitest, 12 tests Playwright et `tests/automation-recovery.ps1` réussis. La recette a vérifié le masquage, les rôles, le périmètre du destinataire, les renvois concurrents, un renvoi via Mailpit et l’absence de renvoi automatique après un résultat incertain.
+
+[Guide des notifications et de l’administration](docs/notifications-administration.md)
+
 ## 3 décembre 2026 — F8, tableau de bord décisionnel
 
 - Le tableau de bord commerçant affiche 12 KPI cliquables et 10 visualisations Recharts. Les filtres couvrent la boutique, aujourd’hui, 7 jours, 30 jours et une période personnalisée.

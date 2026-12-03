@@ -2,6 +2,7 @@ import type { MessageChannel, Prisma } from "@prisma/client";
 import { AccessError, tenantAccess, type Actor } from "@/lib/auth/access";
 import { lockOrder } from "./orders";
 import { queueConfirmation } from "./automation-intents";
+import { safeMessageLog } from "./message-log";
 
 export function requestConfirmation(actor: Actor, companyId: string, orderId: string) {
   return tenantAccess(actor, companyId, ["MERCHANT"], async (tx) => {
@@ -25,7 +26,7 @@ export async function confirmationJournal(tx: Prisma.TransactionClient, companyI
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     select: { id: true, kind: true, channel: true, status: true, recipientMasked: true, providerReference: true, errorCode: true, createdAt: true, sentAt: true },
   });
-  return { job, messages };
+  return { job, messages: messages.map(safeMessageLog) };
 }
 
 export function readJournal(actor: Actor, companyId: string, orderId: string) {

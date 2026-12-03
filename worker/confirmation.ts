@@ -6,6 +6,8 @@ import { sendConfirmationEmail, sendSimulatedSms } from "../lib/confirmation/mes
 import { maskRecipient } from "../services/confirmation-send";
 import { lockOrder, transitionConfirmation } from "../services/orders";
 import { RetryableJobError, type ClaimedJob } from "./jobs";
+import { eligibleMessage, resendKey } from "../lib/messages";
+import { notifyMerchants } from "../services/notification-events";
 
 type Outcome = "SENT" | "FAILED" | "UNCERTAIN" | "SKIPPED";
 const terminal = ["CONFIRMED", "CANCELLED", "NO_ANSWER"];
@@ -14,16 +16,10 @@ function render(text: string, values: Record<string, string>) {
   return text.replace(/\{\{\s*([A-Za-z]+)\s*\}\}/g, (_, key: string) => values[key] ?? "");
 }
 
-function eligible(kind: MessageKind, confirmation: string, delivery: string) {
-  if (kind === "THANK_YOU") return delivery === "DELIVERED";
-  if (kind === "REMINDER") return confirmation === "PENDING";
-  return !terminal.includes(confirmation);
-}
-
 async function reserve(job: ClaimedJob, kind: MessageKind, channel: MessageChannel) {
   return withCompany(job.companyId, async (tx) => {
     const locked = await lockOrder(tx, job.companyId, job.orderId);
-    if (!eligible(kind, locked.confirmationStatus, locked.deliveryStatus)) return { outcome: "SKIPPED" as const };
+    if (!eligibleMessage(kind, locked.confirmationStatus, locked.deliveryStatus)) return { outcome: "SKIPPED" as const };
     const active = await tx.backgroundJob.findFirst({
       where: { id: job.id, status: "RUNNING", leaseExpiresAt: job.lease }, select: { id: true },
     });
@@ -35,29 +31,45 @@ async function reserve(job: ClaimedJob, kind: MessageKind, channel: MessageChann
       if (!execution) return { outcome: "SKIPPED" as const };
     }
 
-    const key = kind === "CONFIRMATION" ? `confirmation:${job.orderId}:${channel}` : `${kind.toLowerCase()}:${job.orderId}`;
+    const resendOf = typeof job.payload.resendOf === "string" ? job.payload.resendOf : null;
+    if (resendOf) {
+      const source = await tx.messageLog.findFirst({
+        where: { id: resendOf, companyId: job.companyId, orderId: job.orderId, kind, channel },
+        select: { status: true },
+      });
+      if (!source || !["FAILED", "UNCERTAIN"].includes(source.status)) return { outcome: "SKIPPED" as const };
+      if (job.payload.acknowledgeDuplicate !== true && (source.status === "UNCERTAIN" || await tx.messageLog.count({
+        where: { companyId: job.companyId, orderId: job.orderId, kind, status: "SENT", idempotencyKey: { not: resendKey(resendOf) } },
+      }))) return { outcome: "SKIPPED" as const };
+    }
+    const key = resendOf ? resendKey(resendOf) : kind === "CONFIRMATION"
+      ? `confirmation:${job.orderId}:${channel}` : `${kind.toLowerCase()}:${job.orderId}`;
     const previous = await tx.messageLog.findUnique({ where: { companyId_idempotencyKey: { companyId: job.companyId, idempotencyKey: key } } });
     if (previous && previous.errorCode !== "RETRYABLE_TRANSPORT") {
+      if (previous.status !== "SENT") await notifyMerchants(tx, job.companyId, job.orderId, "MESSAGE_FAILED", previous.id);
       return { outcome: previous.status === "QUEUED" ? "UNCERTAIN" as const : previous.status };
     }
 
     // A transient retry keeps the original channel and reuses the journal row.
     channel = previous?.channel ?? channel;
     const order = await tx.order.findUniqueOrThrow({ where: { id: job.orderId }, include: { customer: true, store: true } });
-    if (!order.store.confirmationChannels.includes(channel)) return { outcome: "FAILED" as const };
+    const enabled = order.store.confirmationChannels.includes(channel);
     const template = await tx.messageTemplate.findUnique({
       where: { companyId_storeId_channel_kind: { companyId: job.companyId, storeId: job.storeId, channel, kind } },
     });
     const recipient = channel === "SMS" ? order.customer.phone : order.customer.email;
     const valid = recipient && (channel === "SMS" ? /^\+?\d{8,15}$/.test(recipient) : /^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(recipient));
     const recipientMasked = maskRecipient(channel, recipient);
-    const state = { recipientMasked, status: valid ? "UNCERTAIN" as const : "FAILED" as const,
-      errorCode: valid ? "SEND_IN_PROGRESS" : "RECIPIENT_UNAVAILABLE", templateId: template?.id ?? null };
+    const state = { recipientMasked, status: valid && enabled ? "UNCERTAIN" as const : "FAILED" as const,
+      errorCode: !enabled ? "CHANNEL_DISABLED" : valid ? "SEND_IN_PROGRESS" : "RECIPIENT_UNAVAILABLE", templateId: template?.id ?? null };
     const log = previous
       ? await tx.messageLog.update({ where: { id: previous.id }, data: state })
       : await tx.messageLog.create({ data: { companyId: job.companyId, storeId: job.storeId, orderId: job.orderId,
         channel, kind, idempotencyKey: key, ...state } });
-    if (!valid || !recipient) return { outcome: "FAILED" as const };
+    if (!enabled || !valid || !recipient) {
+      await notifyMerchants(tx, job.companyId, job.orderId, "MESSAGE_FAILED", log.id);
+      return { outcome: "FAILED" as const };
+    }
 
     let tokenId: string | undefined, confirmationLink = "";
     if (kind !== "THANK_YOU") {
@@ -101,6 +113,7 @@ export async function sendOrderMessage(job: ClaimedJob, kind: MessageKind, chann
         status: refused ? "FAILED" : "UNCERTAIN",
         errorCode: retry ? "RETRYABLE_TRANSPORT" : refused ? "PROVIDER_REJECTED" : "DELIVERY_UNCERTAIN",
       } });
+      if (!retry) await notifyMerchants(tx, job.companyId, job.orderId, "MESSAGE_FAILED", message.id);
     });
     if (retry) throw new RetryableJobError("RETRYABLE_TRANSPORT");
     return refused ? "FAILED" : "UNCERTAIN";
@@ -119,6 +132,22 @@ export async function sendOrderMessage(job: ClaimedJob, kind: MessageKind, chann
 }
 
 export async function processConfirmation(job: ClaimedJob) {
+  if (typeof job.payload.resendOf === "string") {
+    const id = job.payload.resendOf;
+    const source = await withCompany(job.companyId, (tx) => tx.messageLog.findFirst({
+      where: { id, companyId: job.companyId, orderId: job.orderId }, select: { channel: true, kind: true },
+    }));
+    const outcome = source ? await sendOrderMessage(job, source.kind, source.channel) : "SKIPPED";
+    await withCompany(job.companyId, (tx) => tx.backgroundJob.updateMany({
+      where: { id: job.id, status: "RUNNING", leaseExpiresAt: job.lease },
+      data: {
+        status: outcome === "SENT" ? "COMPLETED" : outcome === "SKIPPED" ? "CANCELLED" : "FAILED",
+        leaseExpiresAt: null, completedAt: new Date(), lastErrorCode: outcome === "UNCERTAIN" ? "DELIVERY_UNCERTAIN"
+          : outcome === "FAILED" ? "NO_CHANNEL_DELIVERED" : outcome === "SKIPPED" ? "ORDER_CHANGED" : null,
+      },
+    }));
+    return;
+  }
   const channels = Array.isArray(job.payload.channels)
     ? [...new Set(job.payload.channels.filter((channel): channel is MessageChannel => channel === "EMAIL" || channel === "SMS"))] : [];
   let retry: RetryableJobError | undefined;

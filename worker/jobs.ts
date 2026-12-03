@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { automationPurpose, confirmationPurpose, retryDelay } from "../lib/automation/config";
 import { withCompany } from "../repositories/database";
+import { notifyMerchants } from "../services/notification-events";
 
 export type JobPointer = { id: string; companyId: string };
 export const orderJobName = "send-order-confirmation"; // Preserve the name of jobs already in Redis.
@@ -36,6 +37,7 @@ export async function claimJob({ id, companyId }: JobPointer) {
     if (job.attempts >= job.maxAttempts) {
       const error = job.lastErrorCode ?? "ATTEMPTS_EXHAUSTED";
       await tx.backgroundJob.update({ where: { id }, data: { status: "FAILED", leaseExpiresAt: null, completedAt: now, lastErrorCode: error } });
+      if (purpose === confirmationPurpose) await notifyMerchants(tx, companyId, job.orderId, "MESSAGE_FAILED", id);
       if (executionId) await tx.automationExecution.updateMany({
         where: { id: executionId, status: "PENDING" }, data: { status: "FAILED", completedAt: now, errorCode: error },
       });
@@ -65,6 +67,9 @@ export async function retryJob(job: ClaimedJob, error: unknown) {
         runAt: retry ? new Date(now.getTime() + retryDelay(job.attempts)) : undefined, completedAt: retry ? null : now,
       },
     });
+    if (changed.count && !retry && job.purpose === confirmationPurpose) {
+      await notifyMerchants(tx, job.companyId, job.orderId, "MESSAGE_FAILED", job.id);
+    }
     if (changed.count && !retry && job.executionId) {
       await tx.automationExecution.updateMany({
         where: { id: job.executionId, status: "PENDING" }, data: { status: "FAILED", errorCode: code, completedAt: now },

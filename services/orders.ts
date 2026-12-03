@@ -3,6 +3,7 @@ import { Prisma, type ConfirmationStatus, type DeliveryStatus, type HistoryOrigi
 import { AccessError, tenantAccess, type Actor, type TenantContext } from "@/lib/auth/access";
 import { canConfirm, OrderInputError, orderInput } from "@/lib/orders/rules";
 import { deliveryTargets } from "@/lib/orders/shipping";
+import { notifyMerchants } from "./notification-events";
 import { cancelUnanswered, enqueueRules } from "./automation-intents";
 
 export type OrderInput = ReturnType<typeof orderInput>;
@@ -162,6 +163,7 @@ export async function transitionConfirmation(tx: Prisma.TransactionClient, compa
   if (target === "PENDING") await enqueueRules(tx, scope, "NO_ANSWER");
   else {
     await cancelUnanswered(tx, companyId, orderId);
+    if (target === "NO_ANSWER") await notifyMerchants(tx, companyId, orderId, "ORDER_NO_ANSWER");
     if (target === "CONFIRMED" || target === "CANCELLED") {
       await enqueueRules(tx, scope, target === "CONFIRMED" ? "ORDER_CONFIRMED" : "ORDER_CANCELLED");
     }

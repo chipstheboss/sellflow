@@ -4,6 +4,7 @@ import { willExecute } from "../lib/automation/config";
 import { queueConfirmation } from "../services/automation-intents";
 import { lockOrder } from "../services/orders";
 import { validShippingDetails } from "../services/shipping-eligibility";
+import { notifyMerchants } from "../services/notification-events";
 import { sendOrderMessage } from "./confirmation";
 import { RetryableJobError, type ClaimedJob } from "./jobs";
 
@@ -52,6 +53,7 @@ export async function processAutomation(job: ClaimedJob) {
     if (action === "SEND_CONFIRMATION") {
       const store = await tx.store.findUniqueOrThrow({ where: { id: job.storeId }, select: { confirmationChannels: true } });
       if (rule.channel && !store.confirmationChannels.includes(rule.channel)) {
+        await notifyMerchants(tx, job.companyId, job.orderId, "MESSAGE_FAILED", job.id);
         await finish(tx, job, rule.name, { state: "FAILED", code: "CHANNEL_DISABLED" });
         return null;
       }
@@ -72,15 +74,8 @@ export async function processAutomation(job: ClaimedJob) {
         });
       }
     } else if (action === "NOTIFY_MERCHANT") {
-      const members = await tx.membership.findMany({
-        where: { companyId: job.companyId, role: "MERCHANT", active: true }, select: { id: true },
-      });
       const type = trigger === "ORDER_CONFIRMED" ? "ORDER_CONFIRMED" : "ORDER_CANCELLED";
-      await tx.notification.createMany({
-        data: members.map(({ id }) => ({ companyId: job.companyId, orderId: job.orderId, recipientMembershipId: id,
-          type, idempotencyKey: `${type}:${job.orderId}` })),
-        skipDuplicates: true,
-      });
+      await notifyMerchants(tx, job.companyId, job.orderId, type);
     } else if (action === "SEND_REMINDER" || action === "SEND_THANK_YOU") {
       const store = await tx.store.findUniqueOrThrow({
         where: { id: job.storeId }, select: { confirmationChannels: true },
@@ -90,6 +85,7 @@ export async function processAutomation(job: ClaimedJob) {
       const channel: MessageChannel | undefined = rule.channel ??
         channels.find((candidate) => candidate === "EMAIL" ? Boolean(customer.email) : Boolean(customer.phone)) ?? channels[0];
       if (!channel || !channels.includes(channel)) {
+        await notifyMerchants(tx, job.companyId, job.orderId, "MESSAGE_FAILED", job.id);
         await finish(tx, job, rule.name, { state: "FAILED", code: "CHANNEL_DISABLED" });
         return null;
       }
