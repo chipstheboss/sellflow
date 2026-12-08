@@ -1,6 +1,6 @@
 import type { MessageChannel, MessageKind } from "@prisma/client";
 import { withCompany } from "../repositories/database";
-import { defaultTemplateBodies, templateLabels } from "../lib/management/config";
+import { defaultTemplateBodies, templateLabels, withConfirmationOrderDetails } from "../lib/management/config";
 import { newToken, digest } from "../lib/confirmation/security";
 import { sendConfirmationEmail, sendSimulatedSms } from "../lib/confirmation/messages";
 import { maskRecipient } from "../services/confirmation-send";
@@ -92,7 +92,10 @@ async function reserve(job: ClaimedJob, kind: MessageKind, channel: MessageChann
     }
     const values = { confirmationLink, customerName: order.customer.name, reference: order.reference,
       storeName: order.store.name, codAmount: order.codAmount.toFixed(2) };
-    const body = template?.body ?? defaultTemplateBodies[kind];
+    const messageBody = template?.body ?? defaultTemplateBodies[kind];
+    const body = kind === "CONFIRMATION" && channel === "EMAIL"
+      ? withConfirmationOrderDetails(messageBody)
+      : messageBody;
     return { id: log.id, tokenId, channel, recipient, recipientMasked, confirmationLink, sender: order.store.senderName ?? order.store.name,
       subject: render(template?.subject ?? templateLabels[kind], values),
       text: render(kind === "THANK_YOU" || /\{\{\s*confirmationLink\s*\}\}/.test(body) ? body : body + "\n\n{{confirmationLink}}", values) };

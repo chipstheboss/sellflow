@@ -1,5 +1,25 @@
 import { describe, expect, it } from "vitest";
+import { defaultTemplateBodies, withConfirmationOrderDetails } from "../../lib/management/config";
 import { digest, issueProof, newToken, tokenPattern, validProof } from "../../lib/confirmation/security";
+
+describe("confirmation email templates", () => {
+  it("includes the boutique and reference when both are absent", () => {
+    const body = "Bonjour, confirmez en suivant ce lien : {{confirmationLink}}";
+    expect(withConfirmationOrderDetails(body)).toBe(
+      body + "\n\nBoutique : {{storeName}}\nRéférence : {{reference}}",
+    );
+  });
+
+  it("adds only the missing detail when one is already in the template", () => {
+    const body = "Votre commande auprès de {{ storeName }} : {{confirmationLink}}";
+    expect(withConfirmationOrderDetails(body)).toBe(body + "\n\nRéférence : {{reference}}");
+  });
+
+  it("preserves the default body with both details", () => {
+    expect(withConfirmationOrderDetails(defaultTemplateBodies.CONFIRMATION))
+      .toBe(defaultTemplateBodies.CONFIRMATION);
+  });
+});
 
 describe("confirmation links", () => {
   it("generates a distinct 32-byte token and a fixed-length hash", () => {

@@ -1,5 +1,21 @@
 # État du projet
 
+## 7 décembre 2026 — Préparation de l’envoi e-mail réel
+
+- Le web et le worker acceptent un relais SMTP avec authentification chiffrée et une adresse d’expédition commune. Des adresses dédiées restent configurables par type de message. Compose utilise Mailpit par défaut.
+- `npm.cmd test` réussit ses 43 tests, dont six sur la configuration SMTP. `npm.cmd run lint`, `npm.cmd run typecheck` et `git diff --check` passent. La configuration Compose vérifie les valeurs par défaut et la propagation des paramètres d’un relais fictif et de l’origine publique vers le worker.
+- Le corps des e-mails de confirmation contient le nom de la boutique de la commande et sa référence, y compris avec un modèle personnalisé. Les trois cas de modèle testés portent la suite Vitest à 46 tests réussis. ESLint, TypeScript et `git diff --check` passent également.
+- L’authentification Gmail en TLS a réussi depuis Docker. Le web et le worker ont démarré avec le fichier d’environnement privé, en dehors du dépôt. `/api/health` confirme PostgreSQL, Redis et SMTP. Une commande fictive créée dans SellFlow a déclenché un e-mail reçu dans Gmail avec le nom de la boutique, la référence et le lien de confirmation. Le destinataire a confirmé via ce lien sur le même PC. PostgreSQL indique `CONFIRMED` pour cette commande et `SENT` pour son e-mail. Un second e-mail de test a été reçu avec une URL HTTPS temporaire. Le lien a affiché la bonne commande fictive depuis Internet. Le proxy a refusé les routes privées et les jetons étrangers à cette commande. Un autre e-mail envoyé à une adresse distincte est arrivé dans le dossier Spam de Gmail, malgré des résultats SPF, DKIM et DMARC positifs. Le destinataire a validé la commande de test depuis son téléphone en utilisant le lien HTTPS. PostgreSQL a enregistré la confirmation côté client et la consommation du jeton. Les étapes figurent dans le [guide des confirmations](docs/confirmation.md#envoi-e-mail-réel).
+
+## 4 décembre 2026 — Intégrations avancées, prompt 16
+
+- Shopify importe les nouvelles commandes COD en MAD via Admin GraphQL. Les webhooks Shopify, WhatsApp et transporteur vérifient le corps signé et persistent les événements avant l’accusé de réception. Les rejeux testés n’ajoutent qu’une intention par événement.
+- WhatsApp utilise les modèles approuvés dans le mode connecté et permet en simulation de parcourir le lien client en deux étapes. Le transporteur intégré crée un colis unique, réutilise la référence client en cas de reprise et ignore les événements obsolètes. Le mode désactivé reste la valeur d’installation par défaut.
+- Les deux migrations d’intégration portent le schéma à 13 migrations. Sur une stack de recette isolée, la mise à niveau depuis la V1 a conservé six commandes et deux reversements fictifs. Le build Docker, ESLint, TypeScript, 37 tests Vitest, 16 tests Playwright V1, trois parcours V2 simulés et la recette des webhooks signés avec des clés fictives ont réussi. L’intégrité PostgreSQL et la reprise Redis ont aussi été vérifiées.
+- Commandes de recette principales. `docker compose up -d --build --wait`, `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd test` et `npm.cmd run test:e2e -- tests/e2e/integrations.spec.ts --grep simulat --workers=1`. Les comptes Shopify et Meta ainsi que le contrat du transporteur restent à valider avec chaque fournisseur sur un environnement de test.
+
+[Guide des intégrations V2](docs/integrations.md)
+
 ## 3 décembre 2026 — Documentation et soutenance, prompt 15
 
 - Le [README](README.md) décrit l’installation Windows, l’environnement, les migrations, le seed, le démarrage et les tests. Vérification réussie sur un clone local propre avec une stack Docker isolée, les 11 migrations, la route de santé, Mailpit et le diagnostic du worker.

@@ -42,7 +42,7 @@ export async function inviteMember(actor: Actor, companyId: string, value: unkno
   });
   try {
     await createMailTransport().sendMail({
-      from: process.env.INVITATION_FROM || "SellFlow <invitations@sellflow.example.test>",
+      from: process.env.INVITATION_FROM || process.env.SMTP_FROM || "SellFlow <invitations@sellflow.example.test>",
       to: email,
       subject: `Invitation SellFlow · ${invitation.company}`,
       text: `Vous êtes invité à rejoindre ${invitation.company} sur SellFlow. Connectez-vous avec ${email} et acceptez l’invitation dans les 72 heures.\n\n${link.href}`,

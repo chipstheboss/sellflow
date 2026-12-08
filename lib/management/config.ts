@@ -11,6 +11,15 @@ export const templateLabels = {
 
 export const templateVariables = ["customerName", "reference", "storeName", "codAmount"] as const;
 
+export function withConfirmationOrderDetails(body: string) {
+  const missingDetails = [
+    /\{\{\s*storeName\s*\}\}/.test(body) ? null : "Boutique : {{storeName}}",
+    /\{\{\s*reference\s*\}\}/.test(body) ? null : "Référence : {{reference}}",
+  ].filter((detail) => detail !== null);
+
+  return missingDetails.length ? body + "\n\n" + missingDetails.join("\n") : body;
+}
+
 export const defaultTemplateBodies = {
   CONFIRMATION: "Bonjour {{customerName}}, confirmez votre commande {{reference}} auprès de {{storeName}} via ce lien : {{confirmationLink}}",
   REMINDER: "Bonjour {{customerName}}, votre réponse est attendue pour la commande {{reference}} : {{confirmationLink}}",

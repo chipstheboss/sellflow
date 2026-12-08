@@ -24,7 +24,7 @@ export function sendSimulatedSms(id: string, preview: SmsPreview) {
 
 export async function sendConfirmationEmail(to: string, subject: string, text: string, id: string) {
   const result = await createMailTransport().sendMail({
-    from: process.env.CONFIRMATION_FROM || "SellFlow <confirmation@sellflow.example.test>",
+    from: process.env.CONFIRMATION_FROM || process.env.SMTP_FROM || "SellFlow <confirmation@sellflow.example.test>",
     to, subject, text, messageId: `<${id}@sellflow.example.test>`,
   });
   return result.messageId;

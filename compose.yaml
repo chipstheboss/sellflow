@@ -3,8 +3,14 @@ name: sellflow
 x-app-environment: &app-environment
   DATABASE_URL: "postgresql://sellflow_app:${SELLFLOW_APP_PASSWORD:-sellflow_app_local}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB}?schema=public&connect_timeout=3&pool_timeout=3"
   REDIS_URL: redis://redis:6379
-  SMTP_HOST: mailpit
-  SMTP_PORT: "1025"
+  SMTP_HOST: "${SMTP_HOST:-mailpit}"
+  SMTP_PORT: "${SMTP_PORT:-1025}"
+  SMTP_SECURITY: "${SMTP_SECURITY:-}"
+  SMTP_USER: "${SMTP_USER:-}"
+  SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+  SMTP_FROM: "${SMTP_FROM:-}"
+  CONFIRMATION_FROM: "${CONFIRMATION_FROM:-}"
+  INVITATION_FROM: "${INVITATION_FROM:-}"
   SELLFLOW_V2_MODE: "${SELLFLOW_V2_MODE:-off}"
   SELLFLOW_V2_COMPANY_ID: "${SELLFLOW_V2_COMPANY_ID:-}"
   SELLFLOW_V2_STORE_ID: "${SELLFLOW_V2_STORE_ID:-}"
