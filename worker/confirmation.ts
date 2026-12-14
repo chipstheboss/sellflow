@@ -57,7 +57,8 @@ async function reserve(job: ClaimedJob, kind: MessageKind, channel: MessageChann
     // A transient retry keeps the original channel and reuses the journal row.
     channel = previous?.channel ?? channel;
     const order = await tx.order.findUniqueOrThrow({ where: { id: job.orderId }, include: { customer: true, store: true } });
-    const enabled = order.store.confirmationChannels.includes(channel)
+    const storefrontConfirmation = order.source === "STOREFRONT" && kind === "CONFIRMATION" && channel === "EMAIL";
+    const enabled = (storefrontConfirmation || order.store.confirmationChannels.includes(channel))
       && (channel !== "WHATSAPP" || available("whatsapp", job));
     const template = await tx.messageTemplate.findUnique({
       where: { companyId_storeId_channel_kind: { companyId: job.companyId, storeId: job.storeId, channel, kind } },

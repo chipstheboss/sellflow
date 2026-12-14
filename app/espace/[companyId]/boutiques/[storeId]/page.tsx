@@ -9,6 +9,8 @@ import { AutomationPanel } from "@/components/automation-panel";
 import { IntegrationPanel } from "@/components/integration-panel";
 import { integrationOverview } from "@/services/integrations";
 import { integrationMode } from "@/lib/integrations/config";
+import { StorefrontSettings } from "@/components/storefront-settings";
+import { manageCatalogue } from "@/services/storefront";
 
 export const dynamic = "force-dynamic";
 
@@ -29,8 +31,9 @@ export default async function StoreManagement(
     : Promise.all([
       storeSettings(actor, companyId, storeId), automationSettings(actor, companyId, storeId),
       integrationMode() === "off" ? null : integrationOverview(actor, companyId, storeId),
+      manageCatalogue(actor, companyId, storeId),
     ]));
-  const [store, automations, integrations] = detail ?? [null, null, null];
+  const [store, automations, integrations, catalogue] = detail ?? [null, null, null, null];
   const endpoint = `${apiBase}/${encodeURIComponent(storeId)}`;
 
   return <PrivateFrame title={store?.name ?? "Nouvelle boutique"}>
@@ -44,6 +47,7 @@ export default async function StoreManagement(
       {store && <ToggleStore endpoint={endpoint} active={store.active} />}
     </section>
     {store && <>
+      {catalogue && <StorefrontSettings api={`${endpoint}/catalogue`} path={`/boutiques/${encodeURIComponent(store.id)}`} catalogue={catalogue} />}
       <section className="management-section" aria-labelledby="carriers-heading">
         <h2 id="carriers-heading">Transporteurs</h2>
         {store.carriers.map((carrier) => <details className="management-box" key={carrier.id}>

@@ -32,14 +32,22 @@ export async function activeStore(tx: Prisma.TransactionClient, companyId: strin
   if (!rows.length) throw new AccessError(404, "Boutique active introuvable.");
 }
 
-export async function insertOrder(tx: Prisma.TransactionClient, context: { company: { id: string }; membership: { id: string } | null }, storeId: string, data: OrderInput, source: OrderSource) {
+const orderCreationNotes: Record<OrderSource, string> = {
+  MANUAL: "Commande saisie manuellement.",
+  CSV: "Commande importée par CSV.",
+  SHOPIFY: "Commande importée depuis Shopify.",
+  STOREFRONT: "Commande passée depuis la vitrine.",
+};
+
+export async function insertOrder(tx: Prisma.TransactionClient, context: { company: { id: string }; membership: { id: string } | null },
+  storeId: string, data: OrderInput, source: OrderSource, checkout?: { clientUserId: string; checkoutId: string }) {
   const companyId = context.company.id;
   const { customer, items, ...fields } = data;
   const row = await tx.customer.create({ data: { companyId, ...customer }, select: { id: true } });
   const order = await tx.order.create({
     data: {
       companyId, storeId, customerId: row.id, reference: `SF-${randomUUID().replaceAll("-", "").toUpperCase()}`,
-      source, ...fields, items: { create: items },
+      source, ...fields, ...checkout, items: { create: items },
     },
     select: { id: true, reference: true },
   });
@@ -47,7 +55,7 @@ export async function insertOrder(tx: Prisma.TransactionClient, context: { compa
     data: {
       companyId, orderId: order.id, actorMembershipId: context.membership?.id, origin: context.membership ? "MERCHANT" : "SYSTEM", event: "CREATED",
       idempotencyKey: "created", nextConfirmation: "TO_PROCESS", nextDelivery: "NOT_SHIPPED", nextCod: "NOT_COLLECTED",
-      note: source === "SHOPIFY" ? "Commande importée depuis Shopify." : source === "CSV" ? "Commande importée par CSV." : "Commande saisie manuellement.",
+      note: orderCreationNotes[source],
     },
   });
   await enqueueRules(tx, { companyId, storeId, orderId: order.id }, "ORDER_CREATED");
@@ -61,13 +69,44 @@ async function uniqueReference<T>(action: () => Promise<T>) {
   }
 }
 
+async function resolveCatalogueItems(tx: Prisma.TransactionClient, companyId: string, storeId: string,
+  rows: unknown, items: OrderInput["items"]) {
+  if (!Array.isArray(rows)) return items;
+  const productIds = rows.map((row: { productId?: unknown }) => {
+    if (row.productId === undefined) return null;
+    if (typeof row.productId !== "string" || !row.productId || row.productId.length > 200 || row.productId.includes("\u0000")) {
+      throw new AccessError(400, "Produit du catalogue invalide.");
+    }
+    return row.productId;
+  });
+  const ids = [...new Set(productIds.filter((id) => id !== null))];
+  if (!ids.length) return items;
+
+  const products = await tx.$queryRaw<{ id: string; name: string; price: Prisma.Decimal }[]>`
+    SELECT id, name, price FROM public."StoreProduct" WHERE "companyId" = ${companyId} AND "storeId" = ${storeId}
+      AND active AND id IN (${Prisma.join(ids)}) ORDER BY id FOR SHARE`;
+  const catalogue = new Map(products.map((product) => [product.id, product]));
+  return items.map((item, index) => {
+    const id = productIds[index];
+    if (id === null) return item;
+    const product = catalogue.get(id);
+    if (!product) throw new AccessError(409, "Un produit sélectionné est indisponible dans cette boutique. Actualisez le formulaire.");
+    const unitPrice = product.price.toFixed(2);
+    if (unitPrice !== item.unitPrice) {
+      throw new AccessError(409, "Le prix d’un produit sélectionné a changé. Actualisez le formulaire.");
+    }
+    return { ...item, label: product.name, unitPrice };
+  });
+}
+
 export function createOrder(actor: Actor, companyId: string, body: Record<string, unknown>) {
   return uniqueReference(() => tenantAccess(actor, companyId, ["MERCHANT"], async (tx, context) => {
     if (typeof body.storeId !== "string") throw new AccessError(400, "Choisissez une boutique.");
     const input = parseOrder(body);
     await activeStore(tx, companyId, body.storeId);
     await lockReference(tx, companyId, body.storeId, input.externalReference);
-    return insertOrder(tx, context, body.storeId, input, "MANUAL");
+    const items = await resolveCatalogueItems(tx, companyId, body.storeId, body.items, input.items);
+    return insertOrder(tx, context, body.storeId, { ...input, items }, "MANUAL");
   }));
 }
 
@@ -95,6 +134,10 @@ export function updateOrder(actor: Actor, companyId: string, orderId: string, bo
       const { customer, items, ...fields } = parseOrder(body);
       await lockReference(tx, companyId, order.storeId, fields.externalReference);
       // Use a new snapshot on edit so older orders sharing this customer retain their contact data.
+      if (order.source === "STOREFRONT") {
+        const originalContact = await tx.customer.findUniqueOrThrow({ where: { id: order.customerId }, select: { email: true } });
+        customer.email = originalContact.email;
+      }
       const contact = await tx.customer.create({ data: { companyId, ...customer }, select: { id: true } });
       await tx.orderItem.deleteMany({ where: { companyId, orderId } });
       await tx.order.update({

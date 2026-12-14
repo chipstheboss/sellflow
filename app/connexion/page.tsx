@@ -12,7 +12,9 @@ export const dynamic = "force-dynamic";
 export default async function SignIn(props: { searchParams: Promise<{ next?: string; error?: string }> }) {
   const searchParams = await props.searchParams;
   const callbackUrl = safeNextPath(typeof searchParams.next === "string" ? searchParams.next : undefined);
-  if (await getActor()) redirect(callbackUrl);
+  const contextual = searchParams.next !== undefined;
+  const actor = await getActor();
+  if (actor && contextual) redirect(callbackUrl);
   const configured = googleConfigured();
 
   return (
@@ -21,9 +23,16 @@ export default async function SignIn(props: { searchParams: Promise<{ next?: str
         <div className="management-actions management-between"><Brand /><ThemeToggle /></div>
         <div className="auth-main">
           <h1>Bienvenue sur SellFlow</h1>
-          <p>Connectez-vous pour accéder à votre espace de travail.</p>
+          <p>{contextual ? "Connectez-vous avec votre compte Google pour continuer." : "Choisissez comment accéder à SellFlow."}</p>
           {searchParams.error && <p className="auth-message" role="alert">Connexion refusée. Vérifiez votre compte Google et réessayez.</p>}
-          <GoogleButton enabled={configured} callbackUrl={callbackUrl} />
+          {contextual ? <GoogleButton enabled={configured} callbackUrl={callbackUrl} />
+            : actor ? <>
+              <Link className="primary-button" href="/boutiques">Continuer comme client</Link>
+              <Link className="secondary-button" href="/accueil">Ouvrir l’espace vendeur</Link>
+            </> : <>
+              <GoogleButton enabled={configured} callbackUrl="/boutiques" label="Se connecter comme client" />
+              <GoogleButton enabled={configured} callbackUrl="/accueil" label="Se connecter comme vendeur" />
+            </>}
           {!configured && <p className="auth-message" role="status">Google OAuth reste à configurer pour cet environnement.</p>}
           <p className="auth-hint">Vous rejoignez une équipe ? Ouvrez l’invitation reçue par e-mail.</p>
         </div>

@@ -7,7 +7,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { submitJson } from "@/lib/client/json";
-import { defaultTemplateBodies, templateLabels, templateVariables, type TemplateChannel, type TemplateKind } from "@/lib/management/config";
+import { defaultTemplateBodies, storeLogoLimit, templateLabels, templateVariables, type TemplateChannel, type TemplateKind } from "@/lib/management/config";
 
 type Feedback = { type: "status" | "alert"; text: string };
 function FeedbackMessage({ feedback }: { feedback: Feedback | null }) {
@@ -83,6 +83,7 @@ export function StoreForm({ apiBase, pageBase, profile, whatsapp }: { apiBase: s
     </div>
     <fieldset className="management-box">
       <legend>Logo</legend>
+      <p className="text-sm text-muted">Le logo enregistré s’affiche en haut de la vitrine publique.</p>
       <label>URL du logo <input type="url" value={logo.startsWith("data:") ? "" : logo} maxLength={2048}
         onChange={(event) => { setLogo(event.target.value); setFileNotice(null); }} /></label>
       <label>Téléverser une image <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(event) => {
@@ -90,7 +91,7 @@ export function StoreForm({ apiBase, pageBase, profile, whatsapp }: { apiBase: s
         const file = input.files?.[0];
         if (!file) return;
         input.value = "";
-        if (file.size > 256 * 1024 || !["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) {
+        if (file.size > storeLogoLimit || !["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) {
           setFileNotice({ type: "alert", text: "Choisissez un logo PNG, JPEG, GIF ou WebP de 256 Kio maximum." });
           return;
         }

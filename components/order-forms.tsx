@@ -5,6 +5,7 @@ import { useConfirmation } from "./ui/confirmation";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { submitJson } from "@/lib/client/json";
+import { money } from "@/lib/orders/rules";
 
 function useOrderAction() {
   const router = useRouter();
@@ -33,30 +34,60 @@ function Notice({ value }: { value?: { error?: boolean; text: string } }) {
 
 type Initial = {
   storeId: string; name: string; phone: string; email: string | null; address: string; city: string;
-  codAmount: string; externalReference: string | null; internalNote: string | null;
+  codAmount: string; externalReference: string | null; internalNote: string | null; verifiedEmail?: boolean;
   items: { label: string; quantity: number; unitPrice: string }[];
 };
 
+type ProductLine = { key: number; productId: string; label: string; quantity: string; unitPrice: string };
+type OrderStore = { id: string; name: string; products: { id: string; name: string; price: string }[] };
+
+function productTotal(items: ProductLine[]) {
+  let cents = 0n;
+  for (const { label, quantity, unitPrice } of items) {
+    if (!label.trim() || !/^\d{1,6}$/.test(quantity) || Number(quantity) < 1) return "";
+    try {
+      cents += BigInt(money(unitPrice, "Prix unitaire", false).replace(".", "")) * BigInt(quantity);
+    } catch {
+      return "";
+    }
+  }
+  if (cents <= 0n || cents > 99_999_999_999_999n) return "";
+  return `${cents / 100n}.${String(cents % 100n).padStart(2, "0")}`;
+}
+
 export function OrderForm({ api, page, stores = [], initial }: {
-  api: string; page: string; stores?: { id: string; name: string }[]; initial?: Initial;
+  api: string; page: string; stores?: OrderStore[]; initial?: Initial;
 }) {
   const { run, busy, notice } = useOrderAction();
-  const [items, setItems] = useState(() => (initial?.items ?? [{ label: "", quantity: 1, unitPrice: "" }])
-    .map((item, key) => ({ ...item, key })));
+  const [storeId, setStoreId] = useState(stores.length === 1 ? stores[0].id : "");
+  const [items, setItems] = useState<ProductLine[]>(() => (initial?.items ?? [{ label: "", quantity: 1, unitPrice: "" }])
+    .map((item, key) => ({ ...item, key, productId: "", quantity: String(item.quantity) })));
+  const [codAmount, setCodAmount] = useState(initial?.codAmount ?? null);
   const identity = useRef(items.length);
+  const store = stores.find((option) => option.id === storeId);
+  const suggestedAmount = productTotal(items);
+
+  function updateLine(key: number, fields: Partial<Omit<ProductLine, "key">>) {
+    setItems((rows) => rows.map((row) => row.key === key ? { ...row, ...fields } : row));
+  }
+
+  function changeStore(nextId: string) {
+    setStoreId(nextId);
+    setItems((rows) => rows.map((row) => row.productId ? { ...row, productId: "", label: "", unitPrice: "" } : row));
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     const payload = Object.fromEntries(values);
-    const lines = values.getAll("label").map((label, i) => ({
-      label, quantity: values.getAll("quantity")[i], unitPrice: values.getAll("unitPrice")[i],
+    const lines = items.map(({ productId, label, quantity, unitPrice }) => ({
+      label, quantity, unitPrice, ...(productId ? { productId } : {}),
     }));
     await run<{ id: string }>(api, initial ? "PATCH" : "POST", { ...payload, items: lines },
       "Commande enregistrée.", initial ? undefined : (data) => `${page}/${data.id}?created=1`);
   }
   return <form className="account-form management-form" onSubmit={submit}>
-    {!initial && <label>Boutique <select name="storeId" required>
+    {!initial && <label>Boutique <select name="storeId" required value={storeId} onChange={(event) => changeStore(event.target.value)}>
       <option value="">Choisir une boutique active</option>
       {stores.map(({ id, name }) => <option value={id} key={id}>{name}</option>)}
     </select></label>}
@@ -64,25 +95,47 @@ export function OrderForm({ api, page, stores = [], initial }: {
       <div className="management-grid">
         <label>Nom du client <input name="name" required minLength={2} maxLength={120} defaultValue={initial?.name} /></label>
         <label>Téléphone <input name="phone" type="tel" required maxLength={35} defaultValue={initial?.phone} /></label>
-        <label>E-mail du client <input name="email" type="email" maxLength={254} defaultValue={initial?.email ?? ""} /></label>
+        <label>{initial?.verifiedEmail ? "E-mail vérifié du client" : "E-mail du client"}
+          <input name="email" type="email" maxLength={254} defaultValue={initial?.email ?? ""} readOnly={initial?.verifiedEmail} />
+        </label>
         <label>Ville <input name="city" required minLength={2} maxLength={100} defaultValue={initial?.city} /></label>
         <label>Adresse de livraison <input name="address" required minLength={3} maxLength={240} defaultValue={initial?.address} /></label>
       </div>
     </fieldset>
     <fieldset className="management-box"><legend>Produits</legend>
-      {items.map((item, index) => <div className="management-grid" key={item.key}>
-        <label>Produit {index + 1} <input name="label" maxLength={160} required defaultValue={item.label} /></label>
-        <label>Quantité {index + 1} <input name="quantity" type="number" min={1} max={999999} required defaultValue={item.quantity} /></label>
-        <label>Prix unitaire {index + 1} (MAD) <input name="unitPrice" inputMode="decimal" required defaultValue={item.unitPrice} /></label>
-        {items.length > 1 && <button className="secondary-button" type="button" onClick={() => setItems((rows) => rows.filter((row) => row.key !== item.key))}>Retirer le produit {index + 1}</button>}
+      {items.map((item, index) => <div key={item.key} className="account-form management-form">
+        {!initial && <label>Catalogue · produit {index + 1}
+          <select disabled={!store?.products.length} value={item.productId} onChange={(event) => {
+            const product = store?.products.find((option) => option.id === event.target.value);
+            updateLine(item.key, { productId: product?.id ?? "", label: product?.name ?? "", unitPrice: product?.price ?? "" });
+          }}>
+            <option value="">{!store ? "Choisissez d’abord une boutique" : store.products.length ? "Saisie libre ou choix du catalogue" : "Aucun produit disponible dans le catalogue"}</option>
+            {store?.products.map(({ id, name, price }) => <option key={id} value={id}>{name} · {price} MAD</option>)}
+          </select>
+        </label>}
+        <div className="management-grid">
+          <label>Produit {index + 1} <input maxLength={160} required value={item.label} readOnly={!!item.productId}
+            onChange={(event) => updateLine(item.key, { label: event.target.value })} /></label>
+          <label>Quantité {index + 1} <input type="number" min={1} max={999999} required value={item.quantity}
+            onChange={(event) => updateLine(item.key, { quantity: event.target.value })} /></label>
+          <label>Prix unitaire {index + 1} (MAD) <input inputMode="decimal" required value={item.unitPrice} readOnly={!!item.productId}
+            onChange={(event) => updateLine(item.key, { unitPrice: event.target.value })} /></label>
+          {items.length > 1 && <button className="secondary-button" type="button" onClick={() => setItems((rows) => rows.filter((row) => row.key !== item.key))}>Retirer le produit {index + 1}</button>}
+        </div>
       </div>)}
       <button className="secondary-button" type="button" disabled={items.length >= 50} onClick={() => {
         const key = identity.current++;
-        setItems((rows) => [...rows, { key, label: "", quantity: 1, unitPrice: "" }]);
+        setItems((rows) => [...rows, { key, productId: "", label: "", quantity: "1", unitPrice: "" }]);
       }}>Ajouter un produit</button>
     </fieldset>
     <div className="management-grid">
-      <label>Montant COD (MAD) <input name="codAmount" inputMode="decimal" required defaultValue={initial?.codAmount} /></label>
+      <div className="account-form management-form">
+        <label>Montant COD (MAD) <input name="codAmount" inputMode="decimal" required value={codAmount ?? suggestedAmount}
+          onChange={(event) => setCodAmount(event.target.value)} /></label>
+        {!initial && codAmount !== null && suggestedAmount && <div className="management-actions">
+          <button className="secondary-button" type="button" onClick={() => setCodAmount(null)}>Utiliser le total des produits</button>
+        </div>}
+      </div>
       <label>Référence externe <input name="externalReference" maxLength={120} defaultValue={initial?.externalReference ?? ""} /></label>
     </div>
     <label>Note interne <textarea name="internalNote" rows={3} maxLength={2000} defaultValue={initial?.internalNote ?? ""} /></label>

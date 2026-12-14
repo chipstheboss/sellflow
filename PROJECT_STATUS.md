@@ -1,5 +1,49 @@
 # État du projet
 
+## 8 décembre 2026 — Catalogue dans les commandes manuelles
+
+- Le formulaire Nouvelle commande propose les produits disponibles de la boutique sélectionnée. Il renseigne leur nom et prix et calcule le montant COD à partir des quantités. La saisie libre et la modification du montant COD restent possibles. Le serveur contrôle la disponibilité et le prix du produit sélectionné avant d’enregistrer la commande.
+- `npm.cmd run lint`, `npm.cmd run typecheck`, les 47 tests Vitest, le build Docker et `npm.cmd run test:e2e -- tests/e2e/orders.spec.ts --workers=1` passent. Le parcours Edge avec PostgreSQL et Mailpit vérifie le changement de catalogue, le mélange d’un produit du catalogue et d’une ligne libre, le total, la persistance et le rejet d’un prix obsolète ou d’un produit d’une autre boutique.
+
+## 8 décembre 2026 — Logos des trois boutiques
+
+- Trois symboles originaux ont été générés avec ImageGen en carré, avec fond transparent et aplats lisibles en petit. Les prompts décrivent des sommets vert forêt avec un sentier et un accent ocre pour Atlas Évasion, une rosace zellij cobalt et terre cuite pour Atelier Zellij et des feuilles superposées bleu nuit et sauge pour Maison Papyrus.
+- Les fichiers WebP sont conservés dans `public/logos`. Les trois logos ont été associés aux boutiques locales et vérifiés dans Edge à 390 et 1 440 px. Chaque vitrine affiche son logo et ses quatre photos de produits.
+
+## 8 décembre 2026 — Logo de la vitrine
+
+- Le logo enregistré dans le profil de la boutique apparaît en haut de sa vitrine. Les fichiers téléversés sont servis depuis SellFlow lorsque la boutique est active et sa vitrine publiée. Les liens d’image configurés dans le profil sont utilisés directement.
+- ESLint, TypeScript, 47 tests Vitest, le build Docker et deux parcours Edge passent. Un visiteur anonyme voit le logo téléversé puis son remplacement par un lien. Le parcours de commande et les photos produits ont été revérifiés. La version est en service sur le port 3000.
+
+## 8 décembre 2026 — Téléversement des photos produit
+
+- Le formulaire produit accepte un fichier JPEG, PNG ou WebP et présente un aperçu avant enregistrement. Le navigateur réduit la taille de la photo, PostgreSQL conserve le fichier et la vitrine le lit depuis SellFlow. Le lien HTTPS reste disponible. Une photo téléversée se consulte publiquement lorsque la vitrine est publiée et le produit disponible.
+- ESLint, TypeScript, 47 tests Vitest, le build Docker et deux parcours Edge passent. La recette couvre le choix d’un fichier, la publication, le cloisonnement des aperçus et le parcours de commande, ainsi que le téléversement du logo existant. La migration `20261208144000_product_photo_uploads` est appliquée au SellFlow local.
+
+## 8 décembre 2026 — Photos du catalogue
+
+- Les commerçants peuvent associer un lien HTTPS à un produit. Les vitrines affichent la photo dans la fiche produit. Les douze produits fictifs d’Atlas Évasion, Atelier Zellij et Maison Papyrus utilisent des fichiers WebP locaux dans `public/catalogue`.
+- Les fichiers ont été générés avec ImageGen à partir d’un prompt commun de photographie produit photoréaliste, en cadrage paysage 4:3, avec sujet centré, lumière diffuse et sans marque, texte ou filigrane. Les fonds sont en pierre pour Atlas Évasion, en plâtre clair pour Atelier Zellij et gris-vert pour Maison Papyrus. Chaque prompt décrit le produit, sa matière, sa couleur et sa présentation.
+- ESLint, TypeScript, 47 tests Vitest et le test Edge de commande passent. Le test vérifie aussi l’ajout d’une photo par le vendeur, son affichage et la validation du lien. La migration a été appliquée en local. Les douze photos se chargent dans Edge à 390 et 1 440 px.
+
+## 8 décembre 2026 — Design des boutons
+
+- Les boutons principaux, secondaires, Google et les commandes à icône partagent des dimensions et un espacement cohérents, avec un focus clavier visible et des couleurs adaptées aux deux thèmes. Le tableau de bord distingue la navigation de l’export CSV et présente les actions pleine largeur sur mobile.
+- ESLint, TypeScript, les 47 tests Vitest, le build Docker et cinq parcours Edge réussissent. Les essais visuels à 390 et 1 440 px vérifient le rendu clair et sombre, l’espacement, la taille des cibles, le focus et le téléchargement CSV. Le style actualisé est servi sur le port 3000.
+
+## 8 décembre 2026 — Reporting BI vendeur
+
+- Le tableau de bord compare les commandes reçues et le chiffre d’affaires livré à la période précédente de même durée. Il affiche les sources et les dix produits les plus commandés par boutique, avec quantités livrées et valeur des articles. Le CSV quotidien reprend la boutique et la période sélectionnées.
+- La base locale contient 83 commandes fictives référencées `SIM-BI-` dans Atlas Évasion, Atelier Zellij et Maison Papyrus. Les états de confirmation et de livraison, deux transporteurs fictifs et les reversements partiels ou complets alimentent les graphiques. Aucun job ni e-mail n’a été déclenché pour ces commandes.
+- Les 47 tests Vitest, deux parcours Edge de pilotage et de commande, ESLint, TypeScript et le build Docker passent. Le test de pilotage vérifie les agrégats PostgreSQL, les droits d’accès, les graphiques, le changement de période et les valeurs du CSV. Le reporting utilise les données de la base locale.
+
+## 8 décembre 2026 — Vitrine et commande client
+
+- Les commerçants ajoutent et modifient les produits dans la configuration d’une boutique, puis publient la vitrine. Les boutiques existantes commencent avec une vitrine privée. La connexion Google propose un accès client et un accès vendeur. Les contrôles d’administration et les droits des agents restent rattachés à leur périmètre.
+- Le client commande avec l’adresse vérifiée de son compte Google. Les prix sont vérifiés côté serveur. La commande COD et l’intention d’envoi sont enregistrées dans la même transaction. Une soumission rejouée retrouve la même référence. Le worker envoie l’e-mail contenant la boutique, la référence et le lien de confirmation en deux étapes.
+- Les 46 tests Vitest, quatre tests Playwright dans Edge, ESLint, TypeScript, la validation Prisma et le build Docker réussissent. La recette Mailpit couvre un seul e-mail après rejeu, le passage à l’état Confirmée, les accès vendeur et la dépublication. La base migrée de recette concorde avec le modèle Prisma.
+- La migration `20261208130000_storefront` est appliquée à la base locale existante. La connexion, l’annuaire et le diagnostic PostgreSQL, Redis et SMTP répondent sur le port 3000. La livraison de l’e-mail de vitrine via Gmail et le déploiement public restent à vérifier.
+
 ## 7 décembre 2026 — Préparation de l’envoi e-mail réel
 
 - Le web et le worker acceptent un relais SMTP avec authentification chiffrée et une adresse d’expédition commune. Des adresses dédiées restent configurables par type de message. Compose utilise Mailpit par défaut.

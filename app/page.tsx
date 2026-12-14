@@ -21,6 +21,7 @@ export default function Home() {
         <Brand />
         <nav aria-label="Navigation du site" className="flex items-center gap-2 sm:gap-4">
           <a className="hidden text-sm font-semibold text-muted hover:text-ink sm:block" href="#fonctionnalites">{copy.features}</a>
+          <Link href="/boutiques" className="text-sm font-semibold text-muted hover:text-ink">Boutiques</Link>
           <ThemeToggle />
           <Link className="secondary-button" href="/connexion">{copy.login}</Link>
         </nav>

@@ -33,6 +33,19 @@ test("dashboard totals, charts and all KPI links use a single PostgreSQL cohort"
     confirmationRate: 50, revenue: "249.00", collected: "249.00", paidOut: "100.00", remaining: "149.00",
   });
   expect(data.totals.deliveryRate).toBeCloseTo(100 / 3);
+  expect(data.comparison).toMatchObject({ from: "2025-12-30", to: "2025-12-31", received: 1, revenue: "999.00" });
+  expect(data.sources).toEqual([{ name: "Saisie manuelle", count: 6 }]);
+  expect(data.products).toMatchObject([
+    { name: "Article fictif", ordered: 4, delivered: 1, deliveredValue: "249.00" },
+    { name: "Article fictif", ordered: 2, delivered: 0, deliveredValue: "0.00" },
+  ]);
+  const exportUrl = `${api}?${scope}&format=csv&store=${run}-store`;
+  expect((await request.get(exportUrl, { headers: role("agent") })).status()).toBe(404);
+  const report = await request.get(exportUrl, { headers: merchant });
+  expect(report.headers()["content-type"]).toContain("text/csv");
+  expect(report.headers()["content-disposition"]).toContain("sellflow-reporting-2026-01-01-2026-01-02.csv");
+  expect(await report.text()).toContain('"2026-01-01";"2";"249.00";"249.00";"100.00"');
+  expect(await report.text()).toContain('"2026-01-02";"2";"0.00";"0.00";"0.00"');
   expect(data.daily).toEqual([
     { day: "2026-01-01", received: 2, revenue: "249.00", collected: "249.00", paidOut: "100.00" },
     { day: "2026-01-02", received: 4, revenue: "0.00", collected: "0.00", paidOut: "0.00" },
@@ -50,6 +63,15 @@ test("dashboard totals, charts and all KPI links use a single PostgreSQL cohort"
     const page = await context.newPage();
     await page.goto(`${origin}${base}/pilotage?${scope}`);
     await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+    const comparison = page.getByRole("region", { name: "Comparaison des périodes", exact: true });
+    await expect(comparison.getByText("Évolution de +500 %")).toBeVisible();
+    await comparison.getByRole("combobox", { name: "Indicateur comparé" }).selectOption("revenue");
+    await expect(comparison.getByText("Évolution de -75,08 %")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Sources des commandes" }).getByText("Saisie manuelle · 6")).toBeVisible();
+    const products = page.getByRole("region", { name: "Produits les plus commandés" });
+    await expect(products.locator("svg.recharts-surface").first()).toBeVisible();
+    await products.getByText("Détail du classement (2)").click();
+    await expect(products.getByRole("row").filter({ hasText: "249 MAD" })).toBeVisible();
     for (const heading of ["Évolution des commandes", "Évolution du chiffre d’affaires", "Statuts de confirmation", "Statuts de livraison",
       "Funnel de conversion", "Encaissements et reversements", "Performance des boutiques", "Performance des transporteurs",
       "Commandes par ville", "Performance des agents"]) {

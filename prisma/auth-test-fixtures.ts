@@ -83,6 +83,7 @@ async function cleanup(run: string) {
     await tx.$executeRaw`SET LOCAL session_replication_role = origin`;
     await tx.order.deleteMany({ where: { companyId: { in: testCompanies } } });
     await tx.customer.deleteMany({ where: { companyId: { in: testCompanies } } });
+    await tx.storeProduct.deleteMany({ where: { companyId: { in: testCompanies } } });
     await tx.store.deleteMany({ where: { companyId: { in: testCompanies } } });
     await tx.membership.deleteMany({ where: { userId: { in: users.map((user) => user.id) } } });
     await tx.company.deleteMany({ where: { id: { in: [...testCompanies, ...memberships.map((row) => row.companyId)] } } });

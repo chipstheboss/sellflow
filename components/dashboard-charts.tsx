@@ -89,6 +89,114 @@ function Performance({ rows, view }: { rows: PerformanceRow[]; view: View }) {
   </>;
 }
 
+function PeriodComparison({ data }: { data: DashboardData }) {
+  const [metric, setMetric] = useState<"received" | "revenue">("received");
+  const { comparison, totals } = data;
+  if (!comparison) return null;
+  const isMoney = metric === "revenue";
+  const format = isMoney ? amountLabel : (value: unknown) => count(Number(value));
+  const before = Number(comparison[metric]);
+  const current = Number(totals[metric]);
+  const change = before > 0 ? (current - before) / before * 100 : null;
+  const bars = [{ name: "Précédente", value: before }, { name: "Sélectionnée", value: current }];
+
+  return <Panel title="Comparaison des périodes" description="Comparez deux périodes de même durée pour la boutique sélectionnée.">
+    <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(15rem,1fr)_minmax(0,1.4fr)]">
+      <div className="grid gap-3">
+        <label className="grid gap-2 text-sm text-muted">Indicateur comparé
+          <select value={metric} onChange={(event) => setMetric(event.target.value === "revenue" ? "revenue" : "received")}>
+            <option value="received">Commandes reçues</option>
+            <option value="revenue">Chiffre d’affaires livré</option>
+          </select>
+        </label>
+        <dl className="grid gap-2 text-sm">
+          <div className="flex flex-wrap justify-between gap-2">
+            <dt className="text-muted">Du {chartDate(data.scope.from)} au {chartDate(data.scope.to)}</dt><dd className="font-semibold">{format(current)}</dd>
+          </div>
+          <div className="flex flex-wrap justify-between gap-2">
+            <dt className="text-muted">Du {chartDate(comparison.from)} au {chartDate(comparison.to)}</dt><dd className="font-semibold">{format(before)}</dd>
+          </div>
+        </dl>
+        <p className="rounded-lg bg-soft px-3 py-2 text-sm font-semibold" aria-live="polite">
+          {change === null ? "Variation non calculable avec une période précédente à zéro."
+            : `Évolution de ${change > 0 ? "+" : ""}${percent(change)}`}
+        </p>
+      </div>
+      <div className="h-48 min-w-0">
+        <ResponsiveContainer>
+          <BarChart data={bars} accessibilityLayer margin={{ top: 5, right: 10, bottom: 0, left: 0 }}>
+            <CartesianGrid vertical={false} stroke="var(--grid)" strokeDasharray="3 4" />
+            <XAxis dataKey="name" tick={axis} />
+            <YAxis width={isMoney ? 70 : 42} tick={axis} allowDecimals={isMoney} />
+            <Tooltip contentStyle={tooltip} formatter={format} itemStyle={{ color: "var(--ink)" }} />
+            <Bar dataKey="value" name={isMoney ? "CA livré" : "Commandes"} radius={[5, 5, 0, 0]} isAnimationActive={false}>
+              {bars.map((bar, index) => <Cell key={bar.name} fill={index === 0 ? colors[1] : colors[0]} />)}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  </Panel>;
+}
+
+function SalesBreakdown({ data }: { data: DashboardData }) {
+  const products = data.products.map((row) => ({ ...row, label: data.scope.store || data.stores.length < 2 ? row.name : `${row.name} · ${row.store}` }));
+  return <div className="grid gap-4 xl:grid-cols-2">
+    <Panel title="Sources des commandes" description="Commandes reçues par canal d’entrée sur la période sélectionnée.">
+      {data.sources.length === 0 ? <Missing>Aucune commande sur cette période.</Missing> : <>
+        <div className="mt-4 h-56 min-w-0">
+          <ResponsiveContainer>
+            <BarChart data={data.sources} layout="vertical" accessibilityLayer margin={{ top: 0, right: 12, bottom: 0, left: 0 }}>
+              <CartesianGrid horizontal={false} stroke="var(--grid)" strokeDasharray="3 4" />
+              <XAxis type="number" tick={axis} allowDecimals={false} />
+              <YAxis type="category" dataKey="name" tick={axis} width={110} />
+              <Tooltip contentStyle={tooltip} itemStyle={{ color: "var(--ink)" }} />
+              <Bar dataKey="count" name="Commandes" fill={colors[1]} radius={[0, 3, 3, 0]} isAnimationActive={false} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted">
+          {data.sources.map((source) => <li key={source.name}>{source.name} · {count(source.count)}</li>)}
+        </ul>
+      </>}
+    </Panel>
+    <Panel title="Produits les plus commandés" description="Quantités par produit et boutique. La valeur livrée correspond au prix unitaire des articles livrés multiplié par leur quantité.">
+      {products.length === 0 ? <Missing>Aucune ligne produit sur cette période.</Missing> : <>
+        <div className="mt-4 h-64 min-w-0">
+          <ResponsiveContainer>
+            <BarChart data={products.slice(0, 6)} layout="vertical" accessibilityLayer margin={{ top: 0, right: 12, bottom: 0, left: 0 }}>
+              <CartesianGrid horizontal={false} stroke="var(--grid)" strokeDasharray="3 4" />
+              <XAxis type="number" tick={axis} allowDecimals={false} />
+              <YAxis type="category" dataKey="label" tick={axis} tickFormatter={shorten} width={110} />
+              <Tooltip contentStyle={tooltip} itemStyle={{ color: "var(--ink)" }} />
+              <Legend />
+              <Bar dataKey="ordered" name="Unités commandées" fill={colors[1]} radius={[0, 3, 3, 0]} isAnimationActive={false} />
+              <Bar dataKey="delivered" name="Unités livrées" fill={colors[0]} radius={[0, 3, 3, 0]} isAnimationActive={false} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+        <details className="mt-3 rounded-xl border border-edge p-3">
+          <summary className="cursor-pointer text-sm text-ink">Détail du classement ({products.length})</summary>
+          <div className="finance-table mt-3" role="region" aria-label="Classement des produits" tabIndex={0}><table>
+            <thead><tr><th>Produit</th><th>Commandées</th><th>Livrées</th><th>Valeur livrée</th></tr></thead>
+            <tbody>{products.map((row) => <tr key={row.id}>
+              <th scope="row">{row.label}</th><td>{count(row.ordered)}</td><td>{count(row.delivered)}</td><td>{amountLabel(row.deliveredValue)}</td>
+            </tr>)}</tbody>
+          </table></div>
+        </details>
+      </>}
+    </Panel>
+  </div>;
+}
+
+export function DashboardAnalysis({ data }: { data: DashboardData }) {
+  return <section id="analyse-bi" aria-labelledby="analyse-bi-heading" className="grid min-w-0 scroll-mt-4 gap-4">
+    <h2 id="analyse-bi-heading">Analyse BI des ventes</h2>
+    <PeriodComparison data={data} />
+    {data.totals.received > 0 && <SalesBreakdown data={data} />}
+  </section>;
+}
+
 export function DashboardCharts({ data }: { data: DashboardData }) {
   const [visibleMoney, setVisibleMoney] = useState({ collected: true, paidOut: true });
   const { totals } = data;

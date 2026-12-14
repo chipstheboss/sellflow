@@ -1,3 +1,5 @@
+export const storeLogoLimit = 256 * 1024;
+
 export const templateChannels = ["EMAIL", "SMS"] as const;
 export const templateKinds = ["CONFIRMATION", "REMINDER", "THANK_YOU"] as const;
 export type TemplateChannel = (typeof templateChannels)[number];

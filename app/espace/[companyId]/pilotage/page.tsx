@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { DashboardCharts } from "@/components/dashboard-charts";
+import { ArrowLeft, ArrowUpRight, BarChart3, Download, ListOrdered, Wallet } from "lucide-react";
+import { DashboardAnalysis, DashboardCharts } from "@/components/dashboard-charts";
 import { DashboardFilters } from "@/components/dashboard-filters";
 import { PrivateFrame } from "@/components/private-frame";
 import { AccessError, privatePage, rolePath } from "@/lib/auth/access";
@@ -38,11 +39,23 @@ export default async function Page(
     }
   });
   const { scope, totals } = data;
+  const selectedRange = new URLSearchParams({ from: scope.from, to: scope.to });
+  if (scope.store) selectedRange.set("store", scope.store);
+  const csvQuery = new URLSearchParams(selectedRange);
+  csvQuery.set("period", "custom");
+  csvQuery.set("format", "csv");
+  selectedRange.set("q", "SIM-BI-");
   return <PrivateFrame title="Tableau de bord" wide>
-    <nav className="management-actions text-sm" aria-label="Pilotage">
-      <Link href={home}>Retour à l’espace</Link>
-      <Link href={`${home}/commandes`}>Commandes</Link>
-      <Link href={`${home}/finances`}>Finances</Link>
+    <nav className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm" aria-label="Pilotage">
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
+        <Link className="quiet-button" href={home}><ArrowLeft size={16} aria-hidden="true" /> Retour à l’espace</Link>
+        <Link className="quiet-button" href={`${home}/commandes`}><ListOrdered size={16} aria-hidden="true" /> Commandes</Link>
+        <Link className="quiet-button" href={`${home}/finances`}><Wallet size={16} aria-hidden="true" /> Finances</Link>
+        <a className="quiet-button" href="#analyse-bi"><BarChart3 size={16} aria-hidden="true" /> Analyse BI</a>
+      </div>
+      <a className="secondary-button w-full sm:w-fit" href={`/api/companies/${encodeURIComponent(companyId)}/dashboard?${csvQuery}`}>
+        <Download size={17} aria-hidden="true" /> Exporter le rapport CSV
+      </a>
     </nav>
     <DashboardFilters key={JSON.stringify(scope)} path={path} stores={data.stores} scope={scope} />
     {error && <p className="management-error" role="alert">{error} Les indicateurs affichent les 30 derniers jours.</p>}
@@ -50,6 +63,16 @@ export default async function Page(
       Commandes reçues du <time dateTime={scope.from}>{formatDay.format(new Date(scope.from))}</time> au{" "}
       <time dateTime={scope.to}>{formatDay.format(new Date(scope.to))}</time> · États actuels
     </p>
+    {(totals.simulated > 0 || Boolean(data.comparison?.simulated)) && <aside className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-edge bg-soft p-3 text-sm" aria-label="Données de simulation">
+      <strong>Simulation BI</strong>
+      {totals.simulated > 0 && <>
+        <span>{formatNumber.format(totals.simulated)} commandes fictives sont incluses dans la période sélectionnée.</span>
+        <Link className="secondary-button" href={`${home}/commandes?${selectedRange}`}>
+          Voir les commandes simulées <ArrowUpRight size={16} aria-hidden="true" />
+        </Link>
+      </>}
+      {Boolean(data.comparison?.simulated) && <span>La période précédente contient aussi des commandes fictives.</span>}
+    </aside>}
     {(["Commandes", "Livraison", "Finances"] as const).map((group) =>
       <section key={group} aria-label={`Indicateurs · ${group}`} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {dashboardMetrics.filter((metric) => metric.group === group).map((metric) => {
@@ -68,6 +91,7 @@ export default async function Page(
         })}
       </section>
     )}
+    <DashboardAnalysis data={data} />
     <DashboardCharts data={data} />
   </PrivateFrame>;
 }

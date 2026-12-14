@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dailySeries, dashboardMetrics, dashboardWindow, drilldown, percentage } from "../../lib/dashboard";
+import { dailySeries, dashboardMetrics, dashboardWindow, drilldown, percentage, precedingDashboardPeriod } from "../../lib/dashboard";
 
 describe("dashboard cohort", () => {
   it("anchors presets to Paris and includes the whole last calendar day", () => {
@@ -18,6 +18,12 @@ describe("dashboard cohort", () => {
     }
     expect(() => dashboardWindow({ period: "custom", from: "2026-02-30", to: "2026-03-01" })).toThrow();
     expect(() => dashboardWindow({ period: "custom", from: "2026-02-20", to: "2026-02-19" })).toThrow();
+  });
+
+  it("compares an equal number of calendar days immediately before the selection", () => {
+    expect(precedingDashboardPeriod("2026-01-01", "2026-01-02")).toEqual({ from: "2025-12-30", to: "2025-12-31" });
+    expect(precedingDashboardPeriod("2026-10-25", "2026-10-25")).toEqual({ from: "2026-10-24", to: "2026-10-24" });
+    expect(precedingDashboardPeriod("0001-01-01", "0001-01-01")).toBeNull();
   });
 
   it("distinguishes a null denominator from a zero rate and fills missing calendar days", () => {

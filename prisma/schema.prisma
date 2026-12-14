@@ -49,6 +49,7 @@ enum OrderSource {
   MANUAL
   CSV
   SHOPIFY
+  STOREFRONT
 }
 
 enum HistoryOrigin {
@@ -174,6 +175,7 @@ model User {
   accounts    Account[]
   sessions    Session[]
   memberships Membership[]
+  storefrontOrders Order[]
 }
 
 model Account {
@@ -276,6 +278,7 @@ model Store {
   logoUrl                String?
   currency               Currency         @default(MAD)
   active                 Boolean          @default(true)
+  storefrontPublished    Boolean          @default(false)
   confirmationChannels   MessageChannel[] @default([EMAIL])
   senderName             String?
   confirmationTtlMinutes Int              @default(4320)
@@ -286,6 +289,7 @@ model Store {
   company                Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
 
   carriers  Carrier[]
+  products  StoreProduct[]
   orders    Order[]
   templates MessageTemplate[]
   rules     AutomationRule[]
@@ -294,6 +298,24 @@ model Store {
 
   @@unique([companyId, id])
   @@index([companyId, active, name])
+}
+
+model StoreProduct {
+  id          String   @id @default(cuid())
+  companyId   String
+  storeId     String
+  name        String
+  description String?
+  imageUrl    String?
+  photoType   String?
+  photoBytes  Bytes?
+  price       Decimal  @db.Decimal(14, 2)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  store       Store    @relation(fields: [companyId, storeId], references: [companyId, id], onDelete: Restrict)
+
+  @@index([companyId, storeId, active, name])
 }
 
 model Customer {
@@ -320,6 +342,8 @@ model Order {
   assignedToMembershipId String?
   reference              String
   externalReference      String?
+  clientUserId           String?
+  checkoutId             String?
   source                 OrderSource        @default(MANUAL)
   shippingAddress        String
   shippingCity           String
@@ -335,6 +359,7 @@ model Order {
   updatedAt              DateTime           @updatedAt @db.Timestamptz(3)
   store                  Store              @relation(fields: [companyId, storeId], references: [companyId, id], onDelete: Restrict)
   customer               Customer           @relation(fields: [companyId, customerId], references: [companyId, id], onDelete: Restrict)
+  client                 User?              @relation(fields: [clientUserId], references: [id], onDelete: Restrict)
   assignedTo             Membership?        @relation(fields: [companyId, assignedToMembershipId], references: [companyId, id], onDelete: Restrict)
 
   items                OrderItem[]
@@ -352,6 +377,7 @@ model Order {
   @@unique([companyId, storeId, id])
   @@unique([companyId, reference])
   @@unique([companyId, storeId, externalReference])
+  @@unique([companyId, storeId, clientUserId, checkoutId], map: "Order_storefront_checkout_key")
   @@index([companyId, createdAt, id])
   @@index([companyId, storeId, createdAt, id])
   @@index([companyId, assignedToMembershipId, createdAt])

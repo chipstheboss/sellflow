@@ -6,7 +6,7 @@ import { withCompany } from "@/repositories/database";
 import { authOptions } from "./options";
 
 export class AccessError extends Error {
-  constructor(readonly status: 400 | 401 | 403 | 404 | 409 | 502, message: string) {
+  constructor(readonly status: 400 | 401 | 403 | 404 | 409 | 429 | 502, message: string) {
     super(message);
   }
 }
@@ -17,7 +17,7 @@ export async function getActor() {
   if (!session?.user?.id) return null;
   return identityDb().user.findUnique({
     where: { id: session.user.id },
-    select: { id: true, name: true, email: true, isPlatformAdmin: true },
+    select: { id: true, name: true, email: true, emailVerified: true, isPlatformAdmin: true },
   });
 }
 

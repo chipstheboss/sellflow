@@ -28,6 +28,25 @@ test("COD order flows enforce scope, transitions and safe CSV replays", async ({
     codAmount: "125.75", internalNote: "Contrôle saisie",
     items: [{ label: "Thé", quantity: 2, unitPrice: "50.00" }, { label: "Tasse", quantity: 1, unitPrice: "25.75" }],
   };
+  const authMerchant = auth("merchant");
+  const shops = `/api/companies/${companyId}/stores`;
+  const anotherStore = await request.post(shops, {
+    headers: authMerchant, data: {
+      name: "Deuxième boutique", city: "Rabat", address: "12 rue de Recette", contactPhone: "+212600000090",
+      contactEmail: "boutique@example.test", confirmationChannels: ["EMAIL"],
+    },
+  });
+  expect(anotherStore.status()).toBe(200);
+  const { id: anotherStoreId } = await anotherStore.json();
+  const saveProduct = (shop: string, name: string, active = true) => request.post(`${shops}/${shop}/catalogue`, {
+    headers: authMerchant, data: { name, active, description: "", price: body.items[0].unitPrice },
+  });
+  const product = await saveProduct(storeId, body.items[0].label);
+  expect(product.status()).toBe(200);
+  const { id: productId } = await product.json();
+  expect((await saveProduct(storeId, "Produit indisponible", false)).status()).toBe(200);
+  expect((await saveProduct(anotherStoreId, "Catalogue de la deuxième boutique")).status()).toBe(200);
+
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   try {
     await context.addCookies([{ name: cookie, value: fixture.sessions.merchant, url: origin }]);
@@ -36,7 +55,22 @@ test("COD order flows enforce scope, transitions and safe CSV replays", async ({
     await expect(page.getByRole("link", { name: "Suivante" })).toBeVisible();
     await page.getByRole("link", { name: "Nouvelle commande" }).click();
     await expect(page.getByRole("heading", { name: "Nouvelle commande", exact: true })).toBeVisible();
-    await page.getByLabel("Boutique").selectOption(storeId);
+    const shopSelect = page.getByRole("combobox", { name: "Boutique", exact: true });
+    const catalogue = page.getByRole("combobox", { name: "Catalogue · produit 1", exact: true });
+    await expect(catalogue).toBeDisabled();
+    await shopSelect.selectOption(storeId);
+    await expect(catalogue.locator("option")).toHaveText(["Saisie libre ou choix du catalogue", "Thé · 50.00 MAD"]);
+    await catalogue.selectOption(productId);
+    const productName = page.getByRole("textbox", { name: "Produit 1", exact: true });
+    const price = page.getByRole("textbox", { name: "Prix unitaire 1 (MAD)" });
+    await expect(productName).toHaveValue("Thé");
+    await expect(price).toHaveValue("50.00");
+    await expect(price).not.toBeEditable();
+    await shopSelect.selectOption(anotherStoreId);
+    await expect(productName).toHaveValue("");
+    await expect(catalogue.locator("option")).toHaveText(["Saisie libre ou choix du catalogue", "Catalogue de la deuxième boutique · 50.00 MAD"]);
+    await shopSelect.selectOption(storeId);
+    await catalogue.selectOption(productId);
     await page.getByLabel("Nom du client").fill(body.name);
     await page.getByLabel("Téléphone").fill(body.phone);
     await page.getByLabel("E-mail du client").fill(body.email);
@@ -44,19 +78,38 @@ test("COD order flows enforce scope, transitions and safe CSV replays", async ({
     await page.getByLabel("Adresse de livraison").fill(body.address);
     await page.getByRole("button", { name: "Ajouter un produit" }).click();
     await expect(page.getByLabel("Boutique")).toHaveValue(storeId);
-    for (const [i, item] of body.items.entries()) {
-      await page.getByRole("textbox", { name: `Produit ${i + 1}`, exact: true }).fill(item.label);
-      await page.getByRole("spinbutton", { name: `Quantité ${i + 1}` }).fill(String(item.quantity));
-      await page.getByRole("textbox", { name: `Prix unitaire ${i + 1} (MAD)` }).fill(item.unitPrice);
-    }
-    await page.getByRole("textbox", { name: "Montant COD (MAD)" }).fill(body.codAmount);
+    await page.getByRole("spinbutton", { name: "Quantité 1" }).fill("2");
+    await page.getByRole("textbox", { name: "Produit 2", exact: true }).fill(body.items[1].label);
+    await page.getByRole("textbox", { name: "Prix unitaire 2 (MAD)" }).fill("25,75");
+    const cod = page.getByRole("textbox", { name: "Montant COD (MAD)" });
+    await expect(cod).toHaveValue(body.codAmount);
+    await cod.fill("130.00");
+    await page.getByRole("button", { name: "Utiliser le total des produits" }).click();
+    await expect(cod).toHaveValue(body.codAmount);
     await page.getByLabel("Référence externe").fill(body.externalReference);
     await page.getByRole("button", { name: "Créer la commande" }).click();
     await expect(page.getByRole("heading", { name: /^SF-/ })).toBeVisible();
     const id = new URL(page.url()).pathname.split("/").at(-1);
     await expect(page.getByRole("heading", { name: "Historique chronologique" })).toBeVisible();
     await expect(page.getByText("Commande saisie manuellement.")).toBeVisible();
-    const authMerchant = auth("merchant");
+    const snapshot = await (await request.get(`${api}/${id}`, { headers: authMerchant })).json();
+    expect(snapshot.order.codAmount).toBe("125.75");
+    expect(snapshot.order.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: "Thé", quantity: 2, unitPrice: "50" }),
+      expect.objectContaining({ label: "Tasse", quantity: 1, unitPrice: "25.75" }),
+    ]));
+
+    const selectedLine = { ...body.items[0], productId };
+    const wrongStore = await request.post(api, { headers: authMerchant, data: {
+      ...body, storeId: anotherStoreId, items: [selectedLine],
+    } });
+    expect(wrongStore.status()).toBe(409);
+    expect((await wrongStore.json()).error).toContain("indisponible");
+    const wrongPrice = await request.post(api, { headers: authMerchant, data: {
+      ...body, items: [{ ...selectedLine, unitPrice: "49.00" }],
+    } });
+    expect(wrongPrice.status()).toBe(409);
+    expect((await wrongPrice.json()).error).toContain("a changé");
     expect((await request.post(api, { headers: authMerchant, data: body })).status()).toBe(409);
     expect((await request.post(api, { headers: auth("agent"), data: body })).status()).toBe(404);
     expect((await request.get(`${api}/${id}`, { headers: auth("other") })).status()).toBe(404);

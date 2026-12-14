@@ -23,6 +23,13 @@ export function dashboardWindow(filters: Record<string, string | undefined>, now
   return { period, from, to, today, start, end, store: filters.store || "" };
 }
 
+export function precedingDashboardPeriod(from: string, to: string) {
+  const days = Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1;
+  // Keep the previous range within the four-digit calendar supported by the filters.
+  if (Date.parse(from) - days * 86400000 < Date.parse("0001-01-01")) return null;
+  return { from: shiftDay(from, -days), to: shiftDay(from, -1) };
+}
+
 export function percentage(numerator: number, denominator: number) {
   return denominator === 0 ? null : (numerator / denominator) * 100;
 }

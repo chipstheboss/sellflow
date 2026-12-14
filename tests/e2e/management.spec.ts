@@ -47,7 +47,7 @@ test("merchant manages stores, transporters, channel templates and team access",
     await page.getByLabel("SMS", { exact: true }).check();
     await page.getByLabel("Téléverser une image").setInputFiles({
       name: "logo.png", mimeType: "image/png",
-      buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==", "base64"),
+      buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAIAAADZF8uwAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAFUlEQVQYlWNQLYsliBhGFTEMwiAAAOJEi4Gn+P81AAAAAElFTkSuQmCC", "base64"),
     });
     await page.getByRole("button", { name: "Créer la boutique" }).click();
     await expect(page.getByRole("heading", { name: "Boutique du Centre", exact: true })).toBeVisible();
@@ -58,6 +58,39 @@ test("merchant manages stores, transporters, channel templates and team access",
     expect(profile.confirmationChannels.sort()).toEqual(["EMAIL", "SMS"]);
     expect(profile.logoUrl).toMatch(/^data:image\/png;base64,/);
     expect(profile.contactPhone).toBe("+212600000012");
+
+    const logoPath = `/api/boutiques/${shop}/logo`;
+    expect((await request.get(logoPath)).status()).toBe(404);
+    await page.getByRole("button", { name: "Publier la vitrine" }).click();
+    await expect(page.getByRole("link", { name: "Ouvrir la vitrine publique" })).toBeVisible();
+    const logoFile = await request.get(logoPath);
+    expect(logoFile.status()).toBe(200);
+    expect(logoFile.headers()["content-type"]).toBe("image/png");
+    expect(logoFile.headers()["cache-control"]).toBe("no-store");
+    const guest = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    try {
+      await guest.goto(origin + `/boutiques/${shop}`);
+      const logo = guest.getByRole("img", { name: "Logo de Boutique du Centre" });
+      await expect(logo).toBeVisible();
+      await expect.poll(() => logo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+      expect(await guest.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+      const externalLogo = "https://logo.example.test/boutique.png";
+      const logoBytes = await logoFile.body();
+      await guest.route(externalLogo, (route) => route.fulfill({ contentType: "image/png", body: logoBytes }));
+      await page.getByLabel("URL du logo").fill(externalLogo);
+      const savedLogo = page.waitForResponse((res) => res.request().method() === "PATCH" && res.url().endsWith(shopApi));
+      await page.getByRole("button", { name: "Enregistrer la boutique" }).click();
+      expect((await savedLogo).status()).toBe(200);
+      await guest.reload();
+      await expect(logo).toHaveAttribute("src", externalLogo);
+    } finally {
+      await guest.close();
+    }
+
+    await page.getByRole("button", { name: "Retirer la vitrine" }).click();
+    await expect(page.getByRole("button", { name: "Publier la vitrine" })).toBeVisible();
+    expect((await request.get(logoPath)).status()).toBe(404);
 
     await page.getByLabel("Ville", { exact: true }).fill("Rabat");
     await page.getByRole("button", { name: "Enregistrer la boutique" }).click();

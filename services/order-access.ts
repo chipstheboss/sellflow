@@ -91,6 +91,28 @@ export function orderOptions(actor: Actor, companyId: string, roles: readonly Me
   }));
 }
 
+export function orderCreationStores(actor: Actor, companyId: string) {
+  return tenantAccess(actor, companyId, ["MERCHANT"], async (tx) => {
+    const stores = await tx.store.findMany({
+      where: { companyId, active: true },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      select: {
+        id: true,
+        name: true,
+        products: {
+          where: { companyId, active: true },
+          orderBy: [{ name: "asc" }, { id: "asc" }],
+          select: { id: true, name: true, price: true },
+        },
+      },
+    });
+    return stores.map(({ products, ...store }) => ({
+      ...store,
+      products: products.map((product) => ({ ...product, price: product.price.toFixed(2) })),
+    }));
+  });
+}
+
 export function orderDetails(actor: Actor, companyId: string, orderId: string, roles: readonly MembershipRole[] = ["MERCHANT", "AGENT"]) {
   return tenantAccess(actor, companyId, roles, async (tx, context) => {
     const order = await tx.order.findFirst({

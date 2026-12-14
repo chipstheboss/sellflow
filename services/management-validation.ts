@@ -1,6 +1,7 @@
 import type { MessageChannel } from "@prisma/client";
 import { AccessError } from "@/lib/auth/access";
-import { templateChannels, templateKinds, templateVariables, type TemplateChannel, type TemplateKind } from "@/lib/management/config";
+import { decodeImageDataUrl } from "@/lib/image-data";
+import { storeLogoLimit, templateChannels, templateKinds, templateVariables, type TemplateChannel, type TemplateKind } from "@/lib/management/config";
 
 export function textField(value: unknown, label: string, min: number, max: number) {
   const result = typeof value === "string" ? value.trim() : "";
@@ -33,17 +34,7 @@ function logo(value: unknown) {
     const url = optionalText(value, "Logo", 2048);
     return url ? httpUrl(url, "Le logo").href : null;
   }
-  const match = value.length <= 350000 && /^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
-  if (match) {
-    const data = Buffer.from(match[2], "base64");
-    const signatures = {
-      png: data.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex")),
-      jpeg: data.subarray(0, 3).equals(Buffer.from("ffd8ff", "hex")),
-      gif: /^GIF8[79]a$/.test(data.subarray(0, 6).toString("ascii")),
-      webp: data.subarray(0, 4).toString() === "RIFF" && data.subarray(8, 12).toString() === "WEBP",
-    };
-    if (data.length <= 256 * 1024 && signatures[match[1] as keyof typeof signatures]) return value;
-  }
+  if (decodeImageDataUrl(value, storeLogoLimit)) return value;
   throw new AccessError(400, "Choisissez un logo PNG, JPEG, GIF ou WebP de 256 Kio maximum.");
 }
 
