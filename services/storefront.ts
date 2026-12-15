@@ -101,10 +101,11 @@ function catalogAccess<T>(actor: Actor, companyId: string, storeId: string,
 
 export function manageCatalogue(actor: Actor, companyId: string, storeId: string) {
   return catalogAccess(actor, companyId, storeId, async (tx, store) => {
+    const { storefrontApproval } = await tx.company.findUniqueOrThrow({ where: { id: companyId }, select: { storefrontApproval: true } });
     const products = await tx.storeProduct.findMany({
       where: { companyId, storeId }, select: productFields, orderBy: [...catalogueOrder],
     });
-    return { published: store.storefrontPublished, active: store.active, products: products.map(displayProduct) };
+    return { published: store.storefrontPublished, active: store.active, approval: storefrontApproval, products: products.map(displayProduct) };
   });
 }
 
@@ -117,6 +118,10 @@ export function privateProductPhoto(actor: Actor, companyId: string, storeId: st
 export function setPublication(actor: Actor, companyId: string, storeId: string, published: unknown) {
   if (typeof published !== "boolean") throw new AccessError(400, "État de publication invalide.");
   return catalogAccess(actor, companyId, storeId, async (tx) => {
+    if (published) {
+      const { storefrontApproval } = await tx.company.findUniqueOrThrow({ where: { id: companyId }, select: { storefrontApproval: true } });
+      if (storefrontApproval !== "APPROVED") throw new AccessError(409, "La publication nécessite l’approbation de l’administrateur.");
+    }
     const change = await tx.store.updateMany({
       where: { id: storeId, companyId, ...(published ? { active: true } : {}) },
       data: { storefrontPublished: published },
@@ -201,7 +206,7 @@ function checkoutLines(value: unknown) {
 
 export async function checkout(actor: Actor, storeId: string, body: Record<string, unknown>) {
   if (actor.isPlatformAdmin) throw new AccessError(403, "Utilisez un compte client pour passer commande.");
-  if (!actor.emailVerified || !actor.email) throw new AccessError(403, "Un compte Google avec une adresse vérifiée est requis.");
+  if (!actor.emailVerified || !actor.email) throw new AccessError(403, "Un compte avec une adresse e-mail vérifiée est requis.");
   const email = actor.email;
   const { checkoutId } = body;
   if (typeof checkoutId !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(checkoutId)) {

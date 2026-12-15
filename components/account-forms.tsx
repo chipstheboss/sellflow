@@ -1,5 +1,7 @@
 "use client";
 
+import { membershipRoles } from "@/lib/auth/roles";
+
 import { useConfirmation } from "./ui/confirmation";
 
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
@@ -49,7 +51,7 @@ export function InvitationForm({ companyId }: { companyId: string }) {
     try {
       const data = await submitJson<{ link?: string }>(`/api/companies/${encodeURIComponent(companyId)}/invitations`, { email, role });
       setLink(data.link ?? "");
-      setMessage(data.link ? "Envoi non confirmé. Partagez ce lien avec le destinataire." : "Invitation envoyée.");
+      setMessage(data.link ? "Envoi non confirmé. Partagez ce lien avec le destinataire." : "Invitation acceptée par le serveur e-mail. Si elle tarde, demandez au destinataire de vérifier ses indésirables.");
       router.refresh();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Une erreur est survenue.");
@@ -59,10 +61,12 @@ export function InvitationForm({ companyId }: { companyId: string }) {
   }
   return (
     <form className="account-form" onSubmit={submit}>
-      <label htmlFor="invite-email">Adresse Google du destinataire</label>
+      <label htmlFor="invite-email">Adresse e-mail du destinataire</label>
       <input id="invite-email" name="email" type="email" autoComplete="off" required maxLength={254} />
       <label htmlFor="invite-role">Rôle</label>
-      <select id="invite-role" name="role"><option value="AGENT">Agent</option><option value="MERCHANT">Commerçant</option></select>
+      <select id="invite-role" name="role" defaultValue="AGENT">
+        {Object.entries(membershipRoles).map(([role, label]) => <option key={role} value={role}>{label}</option>)}
+      </select>
       <button className="primary-button" disabled={busy}>Envoyer l’invitation</button>
       {message && <p role="status">{message}</p>}
       {link && <input readOnly aria-label="Lien d’invitation" value={link} />}

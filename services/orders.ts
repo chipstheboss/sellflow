@@ -3,6 +3,7 @@ import { Prisma, type ConfirmationStatus, type DeliveryStatus, type HistoryOrigi
 import { AccessError, tenantAccess, type Actor } from "@/lib/auth/access";
 import { canConfirm, OrderInputError, orderInput } from "@/lib/orders/rules";
 import { deliveryTargets } from "@/lib/orders/shipping";
+import { clearedDriverLocation } from "@/lib/orders/location";
 import { notifyMerchants } from "./notification-events";
 import { cancelUnanswered, enqueueRules } from "./automation-intents";
 import { carrierBlocksManual } from "./integration-jobs";
@@ -116,7 +117,7 @@ export async function lockOrder(tx: Prisma.TransactionClient, companyId: string,
   if (!rows.length) throw new AccessError(404, "Commande inaccessible.");
   return tx.order.findUniqueOrThrow({
     where: { companyId_id: { companyId, id: orderId } },
-    include: { shipment: { select: { id: true } } },
+    include: { shipment: { select: { id: true, integrationKey: true, driverMembershipId: true } } },
   });
 }
 
@@ -232,6 +233,9 @@ export async function transitionDelivery(tx: Prisma.TransactionClient, companyId
     throw new AccessError(409, "Transition de livraison interdite.");
   }
   await tx.order.update({ where: { id: orderId }, data: { deliveryStatus: target } });
+  if (from === "IN_TRANSIT") {
+    await tx.shipment.updateMany({ where: { companyId, orderId, driverLocationSession: { not: null } }, data: clearedDriverLocation });
+  }
   await tx.orderHistory.create({
     data: {
       companyId, orderId, ...actor, event: options.correction ? "DELIVERY_CORRECTED" : "DELIVERY_CHANGED", idempotencyKey: randomUUID(),
@@ -254,7 +258,7 @@ export function phoneDecision(actor: Actor, companyId: string, orderId: string, 
       throw new AccessError(400, "Saisissez une note d’appel de 1 à 500 caractères.");
     }
     return transitionConfirmation(tx, companyId, orderId, status, {
-      actorMembershipId: membership.id, origin: membership.role, note: note.trim(),
+      actorMembershipId: membership.id, origin: membership.role === "AGENT" ? "AGENT" : "MERCHANT", note: note.trim(),
     });
   });
 }

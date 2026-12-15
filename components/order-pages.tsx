@@ -1,3 +1,4 @@
+import { BackLink, OrderReference } from "@/components/ui/page-links";
 import Link from "next/link";
 import type { MembershipRole } from "@prisma/client";
 import { PrivateFrame } from "./private-frame";
@@ -12,11 +13,11 @@ import { StatusBadge } from "./ui/status-badge";
 
 type Query = Record<string, string | string[] | undefined>;
 const historyLabels = {
-  CREATED: "Création", UPDATED: "Modification", ASSIGNED: "Affectation", CONFIRMATION_CHANGED: "Décision de confirmation",
+  CREATED: "Création", UPDATED: "Modification", ASSIGNED: "Affectation", DRIVER_ASSIGNED: "Affectation de livraison", CONFIRMATION_CHANGED: "Décision de confirmation",
   DELIVERY_CHANGED: "Statut de livraison", COLLECTION_RECORDED: "Collecte", PAYOUT_RECORDED: "Reversement",
   AUTOMATION_EXECUTED: "Automatisation", DELIVERY_CORRECTED: "Correction de livraison",
 };
-const originLabels = { MERCHANT: "Commerçant", AGENT: "Agent", SYSTEM: "Système", CUSTOMER: "Client" };
+const originLabels = { MERCHANT: "Commerçant", AGENT: "Agent", SYSTEM: "Système", CUSTOMER: "Client", DRIVER: "Livreur" };
 const date = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" });
 
 function StatusFilter({ label, name, value, options }: { label: string; name: string; value?: string; options: Record<string, string> }) {
@@ -51,7 +52,7 @@ export async function OrdersListPage({ companyId, role, query }: { companyId: st
     </tr></thead>
     <tbody>{orders.map((order) => <tr key={order.id}>
       {merchant && <td><input type="checkbox" name="orders" value={order.id} aria-label={`Sélectionner ${order.reference}`} /></td>}
-      <th scope="row"><Link href={`${path}/${order.id}`}>{order.reference}</Link><p>{date.format(order.createdAt)}</p></th>
+      <th scope="row"><Link href={`${path}/${order.id}`}><OrderReference reference={order.reference} /></Link><p>{date.format(order.createdAt)}</p></th>
       <td>{order.customer.name}<p>{order.shippingCity} · {order.store.name}</p></td>
       <td className="tabular-nums">{order.codAmount.toFixed(2)} MAD</td>
       <td><StatusBadge status={order.confirmationStatus}>{confirmationLabels[order.confirmationStatus]}</StatusBadge></td>
@@ -64,7 +65,7 @@ export async function OrdersListPage({ companyId, role, query }: { companyId: st
   </table></div>;
   return <PrivateFrame title={merchant ? "Commandes COD" : "Mes commandes affectées"}>
     <nav className="management-actions" aria-label="Navigation des commandes">
-      <Link href={home}>Retour à l’espace</Link>
+      <BackLink href={home}>Retour à l’espace</BackLink>
       {merchant && <><Link className="primary-button" href={`${path}/nouvelle`}>Nouvelle commande</Link><Link href={`${path}/imports`}>Imports CSV</Link></>}
       {merchant && <Link href={`${rolePath(companyId, role)}/livraisons`}>Prêtes à expédier</Link>}
     </nav>
@@ -118,7 +119,7 @@ export async function OrderDetailPage({ companyId, orderId, role, created }: {
   const contact = order.customer;
   return <PrivateFrame title={order.reference}>
     <nav className="management-actions" aria-label="Commande">
-      <Link href={home}>Retour aux commandes</Link>
+      <BackLink href={home}>Retour aux commandes</BackLink>
       {role === "MERCHANT" && <Link href={`${rolePath(companyId, role)}/finances/${order.id}`}>Voir les finances</Link>}
     </nav>
     {created === "1" && <p className="management-success" role="status">Commande créée.</p>}

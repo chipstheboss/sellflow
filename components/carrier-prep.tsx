@@ -1,7 +1,11 @@
 "use client";
 
+import { ClipboardCopy, Download, Truck } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { OrderReference } from "./ui/page-links";
+
+const formatAmount = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "MAD" });
 
 type Row = { id: string; reference: string; customer: string; city: string; store: string; amount: string };
 
@@ -50,20 +54,36 @@ export function CarrierPrep({ rows, api, ordersPath }: { rows: Row[]; api: strin
     {feedback?.copy && <div className="management-form"><label>Informations pour le transporteur
       <textarea readOnly rows={6} value={feedback.copy} onFocus={(event) => event.target.select()} />
     </label></div>}
-    <div className="management-actions">
-      <label><input type="checkbox" checked={checked.length === rows.length} onChange={(event) => setSelected(event.target.checked ? rows.map((row) => row.id) : [])} /> Sélectionner cette page</label>
-      <button className="primary-button" disabled={busy || !checked.length} onClick={() => run(() => download(checked))}>Exporter la sélection ({checked.length})</button>
+    <div className="management-actions shipping-toolbar">
+      <label className="shipping-select">
+        <input type="checkbox" checked={rows.length > 0 && checked.length === rows.length}
+          onChange={(event) => setSelected(event.target.checked ? rows.map((row) => row.id) : [])} />
+        Sélectionner cette page
+      </label>
+      <button className="secondary-button" disabled={busy || !checked.length} onClick={() => run(() => download(checked))}>
+        <Download size={17} aria-hidden="true" /> Exporter la sélection ({checked.length})
+      </button>
     </div>
-    <ul className="space-list">{rows.map((row) => <li key={row.id}>
-      <div>
-        <label><input type="checkbox" checked={selected.includes(row.id)}
-          onChange={(event) => setSelected(event.target.checked ? [...selected, row.id] : selected.filter((id) => id !== row.id))} /> {row.reference}</label>
-        <p>{row.customer} · {row.city} · {row.store} · {row.amount} MAD</p>
+    <ul className="shipping-orders">{rows.map((row) => <li className="shipping-order" key={row.id}>
+      <div className="shipping-order-heading">
+        <label className="shipping-select">
+          <input type="checkbox" checked={selected.includes(row.id)}
+            onChange={(event) => setSelected(event.target.checked ? [...selected, row.id] : selected.filter((id) => id !== row.id))} />
+          <OrderReference reference={row.reference} />
+        </label>
+        <strong>{formatAmount.format(Number(row.amount))}</strong>
       </div>
-      <div className="management-actions">
-        <Link href={`${ordersPath}/${row.id}#expedition`}>Préparer l’expédition</Link>
-        <button className="secondary-button" disabled={busy} onClick={() => run(() => copy(row.id))}>Copier les informations pour le transporteur</button>
-        <button className="secondary-button" disabled={busy} onClick={() => run(() => download([row.id]))}>Exporter le CSV</button>
+      <p className="shipping-order-customer"><strong>{row.customer}</strong><span>{row.city} · {row.store}</span></p>
+      <div className="management-actions shipping-order-actions">
+        <Link className="primary-button" href={ordersPath + "/" + row.id + "#expedition"}>
+          <Truck size={17} aria-hidden="true" /> Préparer l’expédition
+        </Link>
+        <button className="secondary-button" disabled={busy} onClick={() => run(() => copy(row.id))}>
+          <ClipboardCopy size={16} aria-hidden="true" /> Copier les informations pour le transporteur
+        </button>
+        <button className="quiet-button" disabled={busy} onClick={() => run(() => download([row.id]))}>
+          <Download size={16} aria-hidden="true" /> Exporter le CSV
+        </button>
       </div>
     </li>)}</ul>
   </section>;

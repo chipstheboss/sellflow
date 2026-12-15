@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BackLink } from "@/components/ui/page-links";
 import { notFound } from "next/navigation";
 import { MapPin } from "lucide-react";
 import { StorefrontHeader } from "@/components/storefront-header";
@@ -29,7 +29,7 @@ export default async function Shop({ params }: { params: Promise<{ storeId: stri
       </div>
       {shop.products.length === 0 ? <p className="storefront-card text-muted">Cette boutique n’a aucun produit disponible pour le moment.</p>
         : <StorefrontOrder products={shop.products} path={path} client={client} signedIn={Boolean(actor)} />}
-      <Link className="w-fit font-semibold text-accent" href="/boutiques">Retour aux boutiques</Link>
+      <BackLink href="/boutiques">Retour aux boutiques</BackLink>
     </main>
   </>;
 }

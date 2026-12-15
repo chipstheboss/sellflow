@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BackLink } from "@/components/ui/page-links";
 import { FinanceForm } from "@/components/finance-forms";
 import { PrivateFrame } from "@/components/private-frame";
 import { privatePage, rolePath } from "@/lib/auth/access";
@@ -22,7 +23,7 @@ export default async function Page(props: { params: Promise<{ companyId: string;
   const today = financialDate(new Date());
   return <PrivateFrame title={`Finances · ${order.reference}`}>
     <nav className="management-actions" aria-label="Navigation financière">
-      <Link href={path}>Toutes les finances</Link>
+      <BackLink href={path}>Toutes les finances</BackLink>
       <Link href={`${home}/commandes/${orderId}`}>Voir la commande</Link>
     </nav>
     <section className="management-section" aria-label="Situation financière">

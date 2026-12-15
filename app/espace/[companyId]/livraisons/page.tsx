@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/ui/page-links";
 import Link from "next/link";
 import { CarrierPrep } from "@/components/carrier-prep";
 import { PrivateFrame } from "@/components/private-frame";
@@ -24,7 +25,7 @@ export default async function Page(
     ready: "1", page: typeof searchParams.page === "string" ? searchParams.page : undefined,
   }));
   return <PrivateFrame title="Prêtes à expédier">
-    <nav className="management-actions" aria-label="Livraisons"><Link href={`${home}/commandes`}>Retour aux commandes</Link></nav>
+    <nav className="management-actions" aria-label="Livraisons"><BackLink href={`${home}/commandes`}>Retour aux commandes</BackLink></nav>
     {listing.orders.length ? <CarrierPrep key={listing.page} api={`/api/companies/${encodeURIComponent(companyId)}`}
       ordersPath={`${home}/commandes`} rows={listing.orders.map((order) => ({
         id: order.id, reference: order.reference, customer: order.customer.name, city: order.shippingCity,

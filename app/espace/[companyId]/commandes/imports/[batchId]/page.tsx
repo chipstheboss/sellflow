@@ -1,3 +1,4 @@
+import { BackLink, OrderReference } from "@/components/ui/page-links";
 import Link from "next/link";
 import { ImportForm } from "@/components/order-forms";
 import { PrivateFrame } from "@/components/private-frame";
@@ -18,14 +19,14 @@ export default async function ImportBatchPage(props: { params: Promise<{ company
   const accepted = batch.rows.filter((row) => row.status === "ACCEPTED").length;
   const pending = batch.rows.filter((row) => row.status === "PENDING").length;
   return <PrivateFrame title={batch.fileName}>
-    <Link href={path}>Retour aux imports</Link>
+    <BackLink href={path}>Retour aux imports</BackLink>
     <section className="management-section">
       <h2>Rapport du lot</h2>
       <p>{accepted} acceptée(s) · {batch.rows.length - accepted - pending} rejetée(s) · {pending} en attente</p>
       <ul className="space-list">
         {batch.rows.map((row) => <li key={row.rowNumber}>
           <div><strong>Ligne {row.rowNumber} · {states[row.status]}</strong><p>{row.externalReference}</p><p>{row.errorCode}</p></div>
-          {row.order && <Link href={`${orders}/${row.order.id}`}>{row.order.reference}</Link>}
+          {row.order && <Link href={`${orders}/${row.order.id}`}><OrderReference reference={row.order.reference} /></Link>}
         </li>)}
       </ul>
     </section>

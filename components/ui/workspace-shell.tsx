@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Bell, ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, House, LayoutDashboard, ListOrdered, Mail, Menu,
+import { ArrowLeftRight, Bell, ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, House, LayoutDashboard, ListOrdered, Mail, Menu,
   Search, Settings2, ShieldCheck, Truck, Wallet, X } from "lucide-react";
 import { LogoutButton } from "@/components/auth-controls";
+import { membershipRoles } from "@/lib/auth/roles";
 import { fr } from "@/lib/ui/fr";
 import { Brand } from "./brand";
 import { ThemeToggle } from "./theme-toggle";
 
-type Role = "MERCHANT" | "AGENT" | "ADMIN";
+type Role = "MERCHANT" | "AGENT" | "DRIVER" | "ADMIN";
 const nav = fr.navigation;
 const sidebarStorageKey = "sellflow-sidebar";
 
@@ -43,7 +44,9 @@ export function WorkspaceShell({ children, role, home, name, account, unread }: 
 
   const merchant = role === "MERCHANT";
   const admin = role === "ADMIN";
-  const entries = admin ? [{ href: home, label: nav.admin, Icon: ShieldCheck }] : [
+  const driver = role === "DRIVER";
+  const entries = admin ? [{ href: home, label: nav.admin, Icon: ShieldCheck }]
+    : driver ? [{ href: home, label: "Mes livraisons", Icon: Truck }] : [
     { href: home, label: nav.workspace, Icon: House },
     ...(merchant ? [{ href: `${home}/pilotage`, label: nav.dashboard, Icon: LayoutDashboard }] : []),
     { href: `${home}/commandes`, label: nav.orders, Icon: ListOrdered },
@@ -82,12 +85,12 @@ export function WorkspaceShell({ children, role, home, name, account, unread }: 
       <header className="shell-topbar">
         <button type="button" className="icon-button shell-open" aria-label={nav.open} aria-expanded={mobileOpen} aria-controls="sellflow-mobile-nav"
           onClick={() => { mobile.current?.showModal(); setMobileOpen(true); }}><Menu size={23} /></button>
-        <form className="shell-search" role="search" action={admin ? home : `${home}/commandes`} key={`${pathname}:${query.get("q") ?? ""}`}>
+        {!driver && <form className="shell-search" role="search" action={admin ? home : `${home}/commandes`} key={`${pathname}:${query.get("q") ?? ""}`}>
           <label className="sr-only" htmlFor="workspace-search">{admin ? "Rechercher dans les entreprises" : nav.search}</label>
           <input id="workspace-search" type="search" name="q" maxLength={120} placeholder={admin ? "Nom de l’entreprise" : nav.searchHint}
             defaultValue={query.get("q") ?? ""} />
           <button type="submit" aria-label={admin ? "Rechercher une entreprise" : nav.search} className="icon-button"><Search size={19} /></button>
-        </form>
+        </form>}
         <div className="shell-tools">
           {merchant && <Link href={`${home}/notifications`} className="icon-button notification-icon"
             aria-label={`${nav.notifications}, ${unread} non ${unread === 1 ? "lue" : "lues"}`}>
@@ -103,7 +106,10 @@ export function WorkspaceShell({ children, role, home, name, account, unread }: 
             <summary className="icon-button" aria-label={nav.profile}><CircleUserRound size={21} /><ChevronDown size={13} className="hidden sm:block" /></summary>
             <div className="profile-popover">
               <strong>{account}</strong>
-              {!admin && <Link href="/espaces">{nav.spaces}</Link>}
+              <span className="status-badge">{admin ? "Administrateur" : membershipRoles[role]}</span>
+              {!admin && <Link className="secondary-button profile-switch" href="/espaces">
+                <ArrowLeftRight size={16} aria-hidden="true" />{nav.spaces}
+              </Link>}
               <LogoutButton />
             </div>
           </details>

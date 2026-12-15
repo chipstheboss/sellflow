@@ -1,8 +1,8 @@
 import { AccessError, requirePlatformAdmin, type Actor } from "@/lib/auth/access";
 import { identityDb } from "@/repositories/identity";
-import type { CompanyStatus } from "@prisma/client";
+import type { CompanyStatus, StorefrontApproval } from "@prisma/client";
 
-type CompanyRow = { id: string; name: string; status: CompanyStatus; createdAt: string };
+type CompanyRow = { id: string; name: string; status: CompanyStatus; createdAt: string; storefrontApproval: StorefrontApproval };
 
 export async function platformOverview(actor: Actor, { q = "", status = "", page }: Record<string, string | undefined> = {}) {
   requirePlatformAdmin(actor);
@@ -12,7 +12,7 @@ export async function platformOverview(actor: Actor, { q = "", status = "", page
   const [row] = await identityDb().$queryRaw<{
     total: number; active: number; suspended: number; hits: number; page: number; companies: CompanyRow[];
   }[]>`
-    WITH spaces AS MATERIALIZED (SELECT * FROM public.sellflow_admin_companies(${actor.id})),
+    WITH spaces AS MATERIALIZED (SELECT * FROM public.sellflow_admin_storefronts(${actor.id})),
     filtered AS MATERIALIZED (
       SELECT * FROM spaces WHERE strpos(lower(name), lower(${search})) > 0
         AND (${status} = '' OR status::text = ${status})

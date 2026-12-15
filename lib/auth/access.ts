@@ -17,7 +17,7 @@ export async function getActor() {
   if (!session?.user?.id) return null;
   return identityDb().user.findUnique({
     where: { id: session.user.id },
-    select: { id: true, name: true, email: true, emailVerified: true, isPlatformAdmin: true },
+    select: { id: true, name: true, email: true, emailVerified: true, isPlatformAdmin: true, registrationRole: true },
   });
 }
 
@@ -41,13 +41,18 @@ export function membershipsFor(actor: Actor) {
 }
 
 export function rolePath(companyId: string, role: MembershipRole) {
-  return `/${role === "AGENT" ? "agent" : "espace"}/${encodeURIComponent(companyId)}`;
+  const segment = { MERCHANT: "espace", AGENT: "agent", DRIVER: "livreur" }[role];
+  return `/${segment}/${encodeURIComponent(companyId)}`;
 }
 
 export async function landingPath(actor: Actor) {
   if (actor.isPlatformAdmin) return "/administration";
   const memberships = await membershipsFor(actor);
-  if (memberships.length === 0) return "/demarrage";
+  if (memberships.length === 0) {
+    if (actor.registrationRole === "CLIENT") return "/boutiques";
+    if (actor.registrationRole === "DRIVER") return "/rejoindre";
+    return "/demarrage";
+  }
   const active = memberships.filter(({ active, status }) => active && status === "ACTIVE");
   if (active.length === 1) return rolePath(active[0].companyId, active[0].role);
   return "/espaces";

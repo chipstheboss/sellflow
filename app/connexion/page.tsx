@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { EmailSignIn } from "@/components/email-account-forms";
 import { GoogleButton } from "@/components/auth-controls";
 import { getActor } from "@/lib/auth/access";
 import { googleConfigured } from "@/lib/auth/options";
@@ -16,6 +17,7 @@ export default async function SignIn(props: { searchParams: Promise<{ next?: str
   const actor = await getActor();
   if (actor && contextual) redirect(callbackUrl);
   const configured = googleConfigured();
+  const registration = contextual ? `/inscription?next=${encodeURIComponent(callbackUrl)}` : "/inscription";
 
   return (
     <main className="auth-layout">
@@ -23,8 +25,8 @@ export default async function SignIn(props: { searchParams: Promise<{ next?: str
         <div className="management-actions management-between"><Brand /><ThemeToggle /></div>
         <div className="auth-main">
           <h1>Bienvenue sur SellFlow</h1>
-          <p>{contextual ? "Connectez-vous avec votre compte Google pour continuer." : "Choisissez comment accéder à SellFlow."}</p>
-          {searchParams.error && <p className="auth-message" role="alert">Connexion refusée. Vérifiez votre compte Google et réessayez.</p>}
+          <p>{contextual ? "Connectez-vous pour continuer." : "Choisissez comment accéder à SellFlow."}</p>
+          {searchParams.error && <p className="auth-message" role="alert">Connexion Google refusée. Vérifiez le compte utilisé ou reprenez votre méthode de connexion habituelle.</p>}
           {contextual ? <GoogleButton enabled={configured} callbackUrl={callbackUrl} />
             : actor ? <>
               <Link className="primary-button" href="/boutiques">Continuer comme client</Link>
@@ -33,6 +35,10 @@ export default async function SignIn(props: { searchParams: Promise<{ next?: str
               <GoogleButton enabled={configured} callbackUrl="/boutiques" label="Se connecter comme client" />
               <GoogleButton enabled={configured} callbackUrl="/accueil" label="Se connecter comme vendeur" />
             </>}
+          {!actor && <>
+            <EmailSignIn next={callbackUrl} />
+            <Link className="auth-hint" href={registration}>Créer un compte par e-mail</Link>
+          </>}
           {!configured && <p className="auth-message" role="status">Google OAuth reste à configurer pour cet environnement.</p>}
           <p className="auth-hint">Vous rejoignez une équipe ? Ouvrez l’invitation reçue par e-mail.</p>
         </div>

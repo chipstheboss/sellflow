@@ -121,7 +121,7 @@ test("merchant manages stores, transporters, channel templates and team access",
     await page.getByRole("link", { name: "Retour à la gestion de l’entreprise" }).click();
     await expect(page.getByText("Boutique du Centre", { exact: true })).toBeVisible();
     await expect(page.getByText("Boutique fictive", { exact: true })).toBeVisible();
-    await page.getByLabel("Adresse Google du destinataire").fill(fixture.email);
+    await page.getByLabel("Adresse e-mail du destinataire").fill(fixture.email);
     await page.getByRole("button", { name: "Envoyer l’invitation" }).click();
     await expect(page.getByText(fixture.email, { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Révoquer" }).click();

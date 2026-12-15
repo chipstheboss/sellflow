@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { membershipRoles } from "@/lib/auth/roles";
 import { redirect } from "next/navigation";
 import { PrivateFrame } from "@/components/private-frame";
 import { membershipsFor, privatePage, rolePath } from "@/lib/auth/access";
@@ -17,7 +18,7 @@ export default async function Workspaces() {
           <li key={item.companyId}>
             <strong>{item.name}</strong>
             {item.active && item.status === "ACTIVE"
-              ? <Link href={rolePath(item.companyId, item.role)}>{item.role === "MERCHANT" ? "Espace commerçant" : "Espace agent"}</Link>
+              ? <Link className="secondary-button" href={rolePath(item.companyId, item.role)}>{item.role === "DRIVER" ? "Mes livraisons" : `Espace ${membershipRoles[item.role].toLowerCase()}`}</Link>
               : <span>{item.active ? "Espace suspendu" : "Accès désactivé"}</span>}
           </li>
         ))}

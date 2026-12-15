@@ -7,6 +7,22 @@ Depuis l’espace commerçant, ouvrir **Prêtes à expédier**. La liste affiche
 - **Préparer l’expédition** ouvre la fiche commande. Dans **Expédition et livraison**, choisir un transporteur actif de la boutique, saisir le numéro de suivi et la date d’expédition, puis enregistrer.
 - **Suivre le colis** ouvre le lien configuré avec le numéro encodé. Si seul le site web est configuré, la fiche affiche un lien vers la page d’accueil du transporteur. Les transitions sont saisies dans SellFlow.
 
+## Livraisons internes
+
+Un commerçant invite un membre avec le rôle **Livreur** depuis **Gérer l’entreprise → Équipe**. Le livreur ouvre l’invitation avec le compte Google correspondant. Il accède à **Mes livraisons** depuis SellFlow ou depuis le menu des espaces.
+
+Pour une commande confirmée, le commerçant enregistre d’abord l’expédition manuelle, puis choisit le livreur dans **Expédition et livraison**. Le livreur accède uniquement aux colis internes qui lui sont affectés. Il peut passer le colis **En transit**, le déclarer **Livré** ou signaler un **Échec** avec un motif. Une réaffectation retire l’accès à l’ancien livreur. L’historique de la commande attribue chaque action à son auteur. Les retours, corrections finales et écritures COD relèvent du commerçant.
+
+Pour une répétition locale, utiliser un transporteur nommé **Livraison interne**, deux profils navigateur et un numéro de suivi de test. Avec Mailpit comme service e-mail, le lien d’invitation est disponible sur le port local 8025. Les actions du livreur utilisent la même commande, les mêmes statuts et la même base PostgreSQL que le vendeur.
+
+## Position pendant le trajet
+
+1. Depuis une commande passée en vitrine, le client ouvre **Suivre ma commande** ou **Mes commandes** avec le compte Google utilisé lors de l’achat. Le vendeur enregistre l’expédition interne et affecte le colis.
+2. Le livreur passe le colis **En transit**, choisit **Partager ma position** et autorise la localisation dans le navigateur. Garder l’écran livreur ouvert pendant le partage.
+3. Le vendeur voit la position et l’heure de la dernière mise à jour dans **Expédition et livraison**. Le client voit les étapes et un point approximatif sur sa commande. Le partage se coupe lorsque le livreur l’arrête, que le colis quitte l’état En transit ou que l’affectation change. Une position sans actualisation cesse d’être visible au bout de 90 secondes.
+
+Pour la soutenance, utiliser trois profils Edge sur le PC et ouvrir SellFlow via `http://localhost:3000`. Dans le profil livreur, ouvrir **F12**, puis **Ctrl+Maj+P → Show Sensors**. Dans **Location**, choisir une position personnalisée. Passer par exemple de `34.020643, -6.841651` à `34.021839, -6.842713` pour déplacer le point près de Rabat. La position est envoyée environ toutes les 10 secondes et la carte se rafraîchit toutes les 5 secondes. Les fonds de carte OpenStreetMap nécessitent une connexion Internet. [Guide Sensors dans Edge](https://learn.microsoft.com/fr-fr/microsoft-edge/devtools/sensors/)
+
 ## Transitions
 
 | Statut actuel | Destinations ordinaires |

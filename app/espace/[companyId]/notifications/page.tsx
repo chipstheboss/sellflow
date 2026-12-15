@@ -1,3 +1,4 @@
+import { BackLink, OrderReference } from "@/components/ui/page-links";
 import Link from "next/link";
 import { PrivateFrame } from "@/components/private-frame";
 import { MarkRead } from "@/components/message-actions";
@@ -30,7 +31,7 @@ export default async function Page(
   const pageHref = (page: number) => `${path}?page=${page}${unreadOnly ? "&unread=1" : ""}`;
   return <PrivateFrame title="Notifications">
     <nav className="management-actions" aria-label="Notifications">
-      <Link href={home}>Retour à l’espace</Link><Link href={`${home}/messages`}>Journal des messages</Link>
+      <BackLink href={home}>Retour à l’espace</BackLink><Link href={`${home}/messages`}>Journal des messages</Link>
     </nav>
     <section className="management-section">
       <div className="management-actions management-between">
@@ -46,7 +47,7 @@ export default async function Page(
           <div>
             <p><strong>{notificationLabels[item.type]}</strong>{!item.readAt && <span className="ml-2 text-accent">Non lue</span>}</p>
             <Link href={item.type === "MESSAGE_FAILED" ? `${home}/messages?order=${encodeURIComponent(item.order.id)}`
-              : `${home}/commandes/${item.order.id}`}>{item.order.reference}</Link>
+              : `${home}/commandes/${item.order.id}`}><OrderReference reference={item.order.reference} /></Link>
             <p className="text-sm text-muted"><time dateTime={item.createdAt.toISOString()}>{date.format(item.createdAt)}</time></p>
           </div>
           {!item.readAt && <MarkRead api={api} id={item.id} />}

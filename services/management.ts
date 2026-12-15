@@ -1,11 +1,12 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, type MembershipRole } from "@prisma/client";
+import { isMembershipRole } from "@/lib/auth/roles";
 import { AccessError, tenantAccess, type Actor } from "@/lib/auth/access";
 import { identityDb } from "@/repositories/identity";
 import { booleanField, parseCarrier, parseStore, parseTemplate, textField } from "./management-validation";
 import { initializeRules } from "./automation-intents";
 
 type Body = Record<string, unknown>;
-type Member = { id: string; name: string | null; email: string | null; role: "MERCHANT" | "AGENT"; active: boolean; isSelf: boolean };
+type Member = { id: string; name: string | null; email: string | null; role: MembershipRole; active: boolean; isSelf: boolean };
 
 function merchant<T>(actor: Actor, companyId: string, fn: (tx: Prisma.TransactionClient) => Promise<T>) {
   return tenantAccess(actor, companyId, ["MERCHANT"], fn);
@@ -39,7 +40,7 @@ export async function renameCompany(actor: Actor, companyId: string, body: Body)
 
 export async function manageMember(actor: Actor, companyId: string, membershipId: string, body: Body) {
   await merchant(actor, companyId, async () => undefined);
-  if (body.role !== undefined && body.role !== "MERCHANT" && body.role !== "AGENT") throw new AccessError(400, "Rôle invalide.");
+  if (body.role !== undefined && !isMembershipRole(body.role)) throw new AccessError(400, "Rôle invalide.");
   const active = body.active === undefined ? null : booleanField(body.active);
   const role = body.role ?? null;
   if (role === null && active === null) throw new AccessError(400, "Indiquez un rôle ou un statut.");

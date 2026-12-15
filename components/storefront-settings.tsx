@@ -6,10 +6,11 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { submitJson } from "@/lib/client/json";
 import { productPhotoLimit, productPhotoTypes } from "@/lib/product-photo";
+import type { StorefrontApproval } from "@prisma/client";
 import type { CatalogueProduct } from "@/services/storefront";
 
 export function StorefrontSettings({ api, path, catalogue }: {
-  api: string; path: string; catalogue: { published: boolean; active: boolean; products: CatalogueProduct[] };
+  api: string; path: string; catalogue: { published: boolean; active: boolean; approval: StorefrontApproval; products: CatalogueProduct[] };
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -35,8 +36,11 @@ export function StorefrontSettings({ api, path, catalogue }: {
       <span>{!catalogue.active ? "Boutique désactivée" : catalogue.published ? "Publiée" : "Privée"}</span>
     </div>
     <p>Les clients commandent les produits disponibles et reçoivent automatiquement un e-mail de confirmation.</p>
+    {!catalogue.published && catalogue.approval !== "APPROVED" && <p role="status">
+      {catalogue.approval === "PENDING" ? "Publication en attente de validation par l’administrateur." : "Publication refusée par l’administrateur."}
+    </p>}
     <div className="management-actions">
-      <button type="button" className="secondary-button" disabled={busy || (!catalogue.active && !catalogue.published)} onClick={toggle}>
+      <button type="button" className="secondary-button" disabled={busy || (!catalogue.published && (!catalogue.active || catalogue.approval !== "APPROVED"))} onClick={toggle}>
         {catalogue.published ? "Retirer la vitrine" : "Publier la vitrine"}
       </button>
       {catalogue.published && catalogue.active && <Link href={path}>Ouvrir la vitrine publique</Link>}

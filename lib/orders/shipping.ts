@@ -8,6 +8,10 @@ export function deliveryTargets(from: Delivery, correction = false) {
   );
 }
 
+export function driverDeliveryTargets(from: Delivery): Delivery[] {
+  return deliveryTargets(from).filter((status) => status === "IN_TRANSIT" || status === "DELIVERED" || status === "FAILED");
+}
+
 export function trackingUrl(template: string | null, number: string, website: string | null) {
   function safe(value: string) {
     try {

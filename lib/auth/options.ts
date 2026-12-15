@@ -6,6 +6,16 @@ export function googleConfigured() {
   return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.NEXTAUTH_SECRET);
 }
 
+export const sessionMaxAge = 8 * 60 * 60;
+
+export function sessionCookie() {
+  const secure = Boolean(process.env.NEXTAUTH_URL?.startsWith("https://"));
+  return {
+    name: `${secure ? "__Secure-" : ""}next-auth.session-token`,
+    options: { httpOnly: true, sameSite: "lax" as const, path: "/", secure },
+  };
+}
+
 export const authOptions: NextAuthOptions = {
   adapter: identityAdapter,
   secret: process.env.NEXTAUTH_SECRET || undefined,
@@ -15,7 +25,8 @@ export const authOptions: NextAuthOptions = {
     checks: ["pkce", "state", "nonce"],
   })] : [],
   pages: { signIn: "/connexion", error: "/connexion" },
-  session: { strategy: "database", maxAge: 8 * 60 * 60, updateAge: 60 * 60 },
+  session: { strategy: "database", maxAge: sessionMaxAge, updateAge: 60 * 60 },
+  cookies: { sessionToken: sessionCookie() },
   callbacks: {
     signIn({ account, profile }) {
       return account?.provider === "google" &&

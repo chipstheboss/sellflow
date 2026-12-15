@@ -1,5 +1,8 @@
 "use client";
 
+import type { MembershipRole } from "@prisma/client";
+import { membershipRoles } from "@/lib/auth/roles";
+
 import { useConfirmation } from "./ui/confirmation";
 import type { MessageChannel } from "@prisma/client";
 
@@ -193,7 +196,7 @@ export function TemplateEditor({ endpoint, channel, kind, template }: {
   </form>;
 }
 
-type Member = { id: string; role: "AGENT" | "MERCHANT"; active: boolean };
+type Member = { id: string; role: MembershipRole; active: boolean };
 export function MemberEditor({ endpoint, member }: { endpoint: string; member: Member }) {
   const confirm = useConfirmation();
   const { save, busy, feedback } = useSave();
@@ -205,7 +208,7 @@ export function MemberEditor({ endpoint, member }: { endpoint: string; member: M
   }
   return <form className="account-form" onSubmit={updateRole}>
     <label>Rôle <select value={role} onChange={(event) => setRole(event.target.value as Member["role"])}>
-      <option value="MERCHANT">Commerçant</option><option value="AGENT">Agent</option>
+      {Object.entries(membershipRoles).map(([role, label]) => <option key={role} value={role}>{label}</option>)}
     </select></label>
     <div className="management-actions">
       <button className="secondary-button" disabled={busy || role === member.role}>Modifier le rôle</button>

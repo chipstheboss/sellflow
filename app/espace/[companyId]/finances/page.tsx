@@ -1,3 +1,4 @@
+import { BackLink, OrderReference } from "@/components/ui/page-links";
 import Link from "next/link";
 import { PrivateFrame } from "@/components/private-frame";
 import { AccessError, privatePage, rolePath } from "@/lib/auth/access";
@@ -33,7 +34,7 @@ export default async function Page(
   query.delete("page");
   const pageLink = (page: number) => `${path}?${new URLSearchParams({ ...Object.fromEntries(query), page: String(page) })}`;
   return <PrivateFrame title="Finances">
-    <nav className="management-actions" aria-label="Finances"><Link href={home}>Retour à l’espace</Link></nav>
+    <nav className="management-actions" aria-label="Finances"><BackLink href={home}>Retour à l’espace</BackLink></nav>
     <form className="management-section management-form" action={path}>
       <div className="management-grid">
         <label>Référence de commande <input name="q" defaultValue={filters.q} maxLength={120} /></label>
@@ -70,7 +71,7 @@ export default async function Page(
         {listing.orders.length ? <div className="finance-table" role="region" aria-label="Tableau des finances" tabIndex={0}><table>
           <thead><tr><th>Commande</th><th>Boutique</th><th>Créée le</th><th>Statut</th><th>Attendu</th><th>Encaissé</th><th>Reversé</th><th>Solde</th></tr></thead>
           <tbody>{listing.orders.map((order) => <tr key={order.id}>
-            <th scope="row"><Link href={`${path}/${order.id}`}>{order.reference}</Link></th>
+            <th scope="row"><Link href={`${path}/${order.id}`}><OrderReference reference={order.reference} /></Link></th>
             <td>{order.store}</td><td>{order.createdOn}</td><td><StatusBadge status={order.status}>{financialLabels[order.status]}</StatusBadge></td>
             <td>{order.expected} MAD</td><td>{order.collected === null ? "—" : `${order.collected} MAD`}</td>
             <td>{order.paidOut} MAD</td><td>{order.remaining} MAD</td>

@@ -2,6 +2,7 @@ import type { CompanyStatus, MembershipRole } from "@prisma/client";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { AccessError, requirePlatformAdmin, rolePath, tenantAccess, type Actor } from "@/lib/auth/access";
 import { identityDb } from "@/repositories/identity";
+import { isMembershipRole, membershipRoles } from "@/lib/auth/roles";
 import { createMailTransport } from "@/lib/mail";
 
 function hashToken(token: string) {
@@ -9,7 +10,9 @@ function hashToken(token: string) {
 }
 
 export async function createCompany(actor: Actor, name: unknown) {
-  if (actor.isPlatformAdmin) throw new AccessError(403, "Création commerçante interdite.");
+  if (actor.isPlatformAdmin || (actor.registrationRole && actor.registrationRole !== "SELLER")) {
+    throw new AccessError(403, "Création commerçante réservée aux comptes vendeurs.");
+  }
   if (typeof name !== "string" || name.trim().length < 2 || name.trim().length > 100) {
     throw new AccessError(400, "Saisissez un nom de 2 à 100 caractères.");
   }
@@ -25,7 +28,7 @@ export async function inviteMember(actor: Actor, companyId: string, value: unkno
   if (typeof value !== "string" || value.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())) {
     throw new AccessError(400, "Adresse e-mail invalide.");
   }
-  if (requestedRole !== "AGENT" && requestedRole !== "MERCHANT") throw new AccessError(400, "Rôle invalide.");
+  if (!isMembershipRole(requestedRole)) throw new AccessError(400, "Rôle invalide.");
   const email = value.trim().toLowerCase();
   const token = randomBytes(32).toString("base64url");
   const link = new URL("/invitation", process.env.NEXTAUTH_URL);
@@ -41,18 +44,30 @@ export async function inviteMember(actor: Actor, companyId: string, value: unkno
     return { id: row.id, company: company.name };
   });
   try {
-    await createMailTransport().sendMail({
-      from: process.env.INVITATION_FROM || process.env.SMTP_FROM || "SellFlow <invitations@sellflow.example.test>",
+    const role = membershipRoles[requestedRole];
+    const local = link.hostname === "localhost" || link.hostname === "127.0.0.1";
+    const instructions = local ? " Ouvrez le lien depuis l’ordinateur sur lequel SellFlow est lancé." : "";
+    const result = await createMailTransport().sendMail({
+      from: process.env.INVITATION_FROM || process.env.SMTP_FROM || process.env.SMTP_USER || "SellFlow <invitations@sellflow.example.test>",
       to: email,
-      subject: `Invitation SellFlow · ${invitation.company}`,
-      text: `Vous êtes invité à rejoindre ${invitation.company} sur SellFlow. Connectez-vous avec ${email} et acceptez l’invitation dans les 72 heures.\n\n${link.href}`,
+      subject: `Invitation SellFlow · ${invitation.company} · ${role}`,
+      text: [
+        `L’équipe ${invitation.company} vous invite à la rejoindre avec le rôle ${role}.`,
+        `Connectez-vous avec votre compte SellFlow associé à ${email} et choisissez « Accepter l’invitation ».${instructions}`,
+        link.href,
+        "Ce lien expire dans 72 heures. Vous pouvez ignorer ce message si l’invitation ne vous concerne pas.",
+      ].join("\n\n"),
     });
-    return { delivered: true };
-  } catch {
-    // The link is shown only to the authorized merchant. The SMTP provider may
-    // have accepted the message before returning an error.
-    return { delivered: false, link: link.href };
+    const accepted = result.accepted.some((recipient) => recipient.toLowerCase() === email);
+    console.info("SellFlow SMTP invitation", { invitationId: invitation.id, accepted, messageId: result.messageId });
+    if (accepted) return { delivered: true };
+  } catch (error) {
+    const responseCode = (error as { responseCode?: unknown } | null)?.responseCode;
+    console.warn("SellFlow SMTP invitation unconfirmed", {
+      invitationId: invitation.id, responseCode: typeof responseCode === "number" ? responseCode : undefined,
+    });
   }
+  return { delivered: false, link: link.href };
 }
 
 export async function acceptInvitation(actor: Actor, token: unknown) {
@@ -60,7 +75,7 @@ export async function acceptInvitation(actor: Actor, token: unknown) {
   if (typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token)) throw new AccessError(404, "Invitation introuvable.");
   const [member] = await identityDb().$queryRaw<{ companyId: string; role: MembershipRole }[]>`
     SELECT * FROM public.sellflow_accept_invitation(${actor.id}, ${hashToken(token)}, ${randomUUID()})`;
-  if (!member) throw new AccessError(404, "Invitation expirée, révoquée ou destinée à un autre compte Google.");
+  if (!member) throw new AccessError(404, "Invitation expirée, révoquée ou destinée à une autre adresse e-mail.");
   return { path: rolePath(member.companyId, member.role) };
 }
 

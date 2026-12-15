@@ -29,8 +29,8 @@ async function setup() {
     }
 
     await tx.company.createMany({ data: [
-      { id: companyId, slug: companyId, name: "Boutique test accès" },
-      { id: otherCompanyId, slug: otherCompanyId, name: "Autre boutique test accès" },
+      { id: companyId, slug: companyId, name: "Boutique test accès", storefrontApproval: "APPROVED" },
+      { id: otherCompanyId, slug: otherCompanyId, name: "Autre boutique test accès", storefrontApproval: "APPROVED" },
     ] });
     await tx.membership.createMany({ data: [
       { id: `${run}-m-merchant`, companyId, userId: `${run}-merchant`, role: "MERCHANT" },

@@ -9,6 +9,7 @@ import { submitJson } from "@/lib/client/json";
 import { deliveryLabels, type Delivery } from "@/lib/orders/rules";
 import { deliveryTargets, finalDelivery } from "@/lib/orders/shipping";
 import type { shipmentPanel } from "@/services/shipping";
+import { MerchantDeliveryTracking } from "./live-delivery-tracking";
 
 type Panel = Awaited<ReturnType<typeof shipmentPanel>>;
 
@@ -70,7 +71,23 @@ export function ShippingPanel({ panel, api, management }: { panel: Panel; api: s
     </form>;
   }
 
+  async function assign(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const driverMembershipId = new FormData(event.currentTarget).get("driver");
+    setBusy(true);
+    setFeedback(undefined);
+    try {
+      await submitJson(`${api}/driver`, { driverMembershipId: driverMembershipId || null }, "PUT");
+      setFeedback({ message: driverMembershipId ? "Livreur affecté." : "Affectation retirée.", error: false });
+      router.refresh();
+    } catch (error) {
+      setFeedback({ message: error instanceof Error ? error.message : "Impossible d’affecter le colis.", error: true });
+    } finally { setBusy(false); }
+  }
+
   const targets = deliveryTargets(panel.status);
+  const assignedDriver = panel.drivers?.find(({ id }) => id === panel.driverMembershipId);
   return <section className="management-section" id="expedition" aria-label="Expédition et livraison">
     <h2>Expédition et livraison</h2>
     {feedback && <p role={feedback.error ? "alert" : "status"} className={feedback.error ? "management-error" : "management-success"}>{feedback.message}</p>}
@@ -80,6 +97,19 @@ export function ShippingPanel({ panel, api, management }: { panel: Panel; api: s
       {panel.shipment.link && <p><a href={panel.shipment.link.url} target="_blank" rel="noopener noreferrer">
         {panel.shipment.link.tracking ? "Suivre le colis" : "Ouvrir le site du transporteur"}
       </a></p>}
+      {panel.drivers && <div className="management-box">
+        <p>Livreur affecté · {assignedDriver?.name ?? assignedDriver?.email ?? (panel.driverMembershipId ? "Livreur indisponible" : "Aucun")}</p>
+        {!finalDelivery(panel.status) && (panel.drivers.length > 0 || panel.driverMembershipId ? (
+          <form className="account-form management-form" key={panel.driverMembershipId ?? "unassigned"} onSubmit={assign}>
+            <label>Livreur <select name="driver" defaultValue={assignedDriver?.id ?? ""}>
+              <option value="">Aucun livreur</option>
+              {panel.drivers.map(({ id, name, email }) => <option key={id} value={id}>{name ?? email ?? id}</option>)}
+            </select></label>
+            <button className="secondary-button" disabled={busy}>Enregistrer l’affectation du livreur</button>
+          </form>
+        ) : <p>Invitez un livreur dans <Link href={`${management.split("/boutiques/")[0]}/gestion`}>Gérer l’entreprise</Link>.</p>)}
+      </div>}
+      {panel.drivers && panel.driverMembershipId && !finalDelivery(panel.status) && <MerchantDeliveryTracking api={`${api}/location`} />}
       {targets.length > 0 && statusForm(targets)}
       {finalDelivery(panel.status) && (panel.collected ? <p>La collecte COD enregistrée verrouille le statut de livraison.</p>
         : <details className="management-box"><summary>Corriger exceptionnellement le statut final</summary>

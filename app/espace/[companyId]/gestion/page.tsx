@@ -1,4 +1,6 @@
+import { BackLink } from "@/components/ui/page-links";
 import Link from "next/link";
+import { membershipRoles } from "@/lib/auth/roles";
 import { InvitationForm } from "@/components/account-forms";
 import { CompanyNameForm, MemberEditor, RevokeInvitation } from "@/components/management-forms";
 import { PrivateFrame } from "@/components/private-frame";
@@ -15,7 +17,7 @@ export default async function CompanyManagement(props: { params: Promise<{ compa
   const apiBase = `/api/companies/${encodeURIComponent(companyId)}`;
   const date = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" });
   return <PrivateFrame title="Entreprise et équipe">
-    <Link href={home}>Retour à l’espace commerçant</Link>
+    <BackLink href={home}>Retour à l’espace commerçant</BackLink>
     <section className="management-section" aria-labelledby="company-heading">
       <h2 id="company-heading">Entreprise</h2>
       <CompanyNameForm endpoint={`${apiBase}/settings`} name={settings.company.name} />
@@ -39,7 +41,7 @@ export default async function CompanyManagement(props: { params: Promise<{ compa
           <div>
             <strong>{member.name ?? member.email ?? "Membre"}</strong>
             {member.name && member.email && <p>{member.email}</p>}
-            <p>{member.role === "MERCHANT" ? "Commerçant" : "Agent"} · {member.active ? "Actif" : "Désactivé"}</p>
+            <p>{membershipRoles[member.role]} · {member.active ? "Actif" : "Désactivé"}</p>
           </div>
           {member.isSelf ? <span>Votre compte</span> : <MemberEditor endpoint={`${apiBase}/members/${encodeURIComponent(member.id)}`} member={member} />}
         </li>)}
@@ -50,7 +52,7 @@ export default async function CompanyManagement(props: { params: Promise<{ compa
       <InvitationForm companyId={companyId} />
       {settings.invitations.length === 0 ? <p>Aucune invitation en attente.</p> : <ul className="space-list">
         {settings.invitations.map((item) => <li key={item.id}>
-          <div><strong>{item.email}</strong><p>{item.role === "MERCHANT" ? "Commerçant" : "Agent"} · Expire le {date.format(item.expiresAt)}</p></div>
+          <div><strong>{item.email}</strong><p>{membershipRoles[item.role]} · Expire le {date.format(item.expiresAt)}</p></div>
           <RevokeInvitation endpoint={`${apiBase}/invitations/${encodeURIComponent(item.id)}`} />
         </li>)}
       </ul>}

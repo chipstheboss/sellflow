@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { AccessError, tenantAccess, type Actor } from "@/lib/auth/access";
 import { deliveryLabels, OrderInputError, parisDay, type Delivery } from "@/lib/orders/rules";
 import { carrierCsv, trackingUrl } from "@/lib/orders/shipping";
+import { activeDriverOptions } from "./driver-deliveries";
 import { lockOrder, transitionDelivery } from "./orders";
 import { readyOrderIds, validShippingDetails } from "./shipping-eligibility";
 import { available, carrierBinding, carrierConfig, integrationMode } from "../lib/integrations/config";
@@ -33,7 +34,9 @@ export function shipmentPanel(actor: Actor, companyId: string, orderId: string) 
       ] }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { status: true, lastErrorCode: true },
     }) : null;
     const configuredCarrierId = mode === "live" ? carrierConfig()?.carrierId : undefined;
+    const drivers = shipment && !shipment.integrationKey ? await activeDriverOptions(actor, companyId) : null;
     return {
+      drivers, driverMembershipId: shipment?.driverMembershipId ?? null,
       ready, carriers, manualLocked, integration: mode === "off" ? null : {
         mode, status: integrated?.status ?? null, error: integrated?.lastErrorCode ?? null,
         trackingJob,

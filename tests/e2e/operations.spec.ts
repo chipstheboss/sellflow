@@ -127,7 +127,7 @@ test("merchants manage private notifications and safe resends; only admins suspe
     const overview = await (await request.get(`/api/admin/overview?status=SUSPENDED&q=${encodeURIComponent(companyName)}`, { headers: role("admin") })).json();
     expect(overview.hits).toBe(1);
     expect(overview.suspended).toBeGreaterThanOrEqual(1);
-    expect(overview.companies).toEqual([{ id: companyId, name: companyName, status: "SUSPENDED", createdAt: expect.any(String) }]);
+    expect(overview.companies).toEqual([{ id: companyId, name: companyName, status: "SUSPENDED", storefrontApproval: "APPROVED", createdAt: expect.any(String) }]);
     await row.getByRole("button", { name: "Réactiver" }).click();
     await adminPage.getByRole("dialog").getByRole("button", { name: "Confirmer", exact: true }).click();
     await expect(row.getByRole("button", { name: "Suspendre" })).toBeVisible();

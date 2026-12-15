@@ -1,5 +1,55 @@
 # État du projet
 
+## 15 décembre 2026 — Reprise du partage GPS après actualisation
+
+- Le partage reprend après actualisation dans l’onglet livreur où il a été activé, tant que le colis est en transit et que le serveur autorise la position. Le bouton d’arrêt retire la reprise.
+- ESLint, TypeScript, 47 tests Vitest et le build Docker passent. La recette Edge vérifie le rechargement, les points côté vendeur et client, et leur retrait à la livraison. La version est active sur le serveur local.
+
+## 15 décembre 2026 — Présentation des écrans métier
+
+- Les retours de page, les actions de navigation et les références abrégées partagent leurs styles sur les écrans métier. Les fiches conservent les références complètes. Les commandes client et les colis livreur utilisent les badges de statut SellFlow. La page Prêtes à expédier distingue la sélection groupée, les détails du colis, la préparation, la copie et les exports individuels.
+- ESLint, TypeScript, 47 tests Vitest, la construction Docker et huit scénarios Edge passent. La recette couvre trois largeurs, les notifications, l’affectation livreur, le suivi client et la copie et les exports CSV de la page Livraisons. Le rendu local d’Atelier Zellij a été contrôlé après mise à jour.
+
+## 15 décembre 2026 — Accueil de l’espace de travail
+
+- L’accueil commerçant regroupe les commandes récentes et les notifications dans des panneaux adaptables. Les lignes ouvrent la fiche de commande. Les références longues restent complètes dans les fiches et dans les libellés accessibles. L’équipe se gère depuis Gérer l’entreprise et le changement d’espace depuis Profil.
+- ESLint, TypeScript, 47 tests Vitest, le build Docker et les quatre scénarios d’interface Edge passent. La navigation et l’absence de débordement ont été vérifiées à 360, 768 et 1440 px, et le rendu d’Atelier Zellij a été contrôlé sur le serveur local mis à jour.
+
+## 15 décembre 2026 — Rôle affiché dans SellFlow
+
+- Le menu Profil affiche le rôle de l’espace actif sous le nom du compte. La navigation des boutiques et de Mes commandes identifie l’espace client pour les utilisateurs connectés.
+- ESLint, TypeScript, les 47 tests Vitest et le build Docker passent. La recette Edge isolée vérifie les libellés Commerçant, Administrateur, Livreur et Espace client.
+
+## 15 décembre 2026 — Envoi des invitations Livreur
+
+- Le serveur web en cours d’exécution utilisait Gmail, tandis que les commandes Compose ponctuelles utilisaient Mailpit. La configuration Gmail a été rendue persistante dans le fichier local ignoré par Git. Le serveur web a été reconstruit et redémarré.
+- Les invitations indiquent le rôle et, pour le fonctionnement sur localhost, l’ordinateur à utiliser. SellFlow distingue l’acceptation SMTP de la réception et journalise la référence SMTP sans inclure le code d’invitation. Gmail a accepté le nouvel envoi de test. Une recherche dans le compte destinataire n’a pas encore retrouvé le message.
+- ESLint, TypeScript, les 47 tests Vitest, le build Docker et le scénario Edge d’inscription et d’invitation passent. Sur la base isolée, le compte inscrit comme client est devenu livreur après avoir accepté l’invitation reçue dans Mailpit.
+
+## 14 décembre 2026 — Recette de la vitrine au reversement
+
+- Une même commande vitrine de 249 MAD a reçu sa demande de confirmation dans Mailpit. Le client a validé le lien. Le vendeur a affecté le colis, le livreur a partagé une position émulée dans Edge avant de déclarer le colis livré, et le vendeur a enregistré l’encaissement puis deux reversements de 100 et 149 MAD. Le solde final est de 0 MAD. Le client ne voit qu’une position approximative pendant le partage, et un compte tiers ne peut pas lire le suivi.
+- ESLint, TypeScript et les 47 tests Vitest passent. Les 23 tests Edge applicables passent sur les deux exécutions, dont les huit relancés après une interruption réseau et l’expiration de sessions de recette. Le test d’administration couvre aussi le champ d’autorisation de vitrine. Le test des webhooks de fournisseurs en mode connecté est exclu de cette recette.
+- L’utilisateur a confirmé avoir reçu le code sur un nouveau Gmail et s’être connecté par e-mail et mot de passe. La base locale contient un compte vérifié avec mot de passe et aucun livreur actif. Le GPS d’un téléphone physique et les prestataires externes connectés restent à vérifier. Les tests automatisés ont utilisé une base isolée, Mailpit et des tuiles de carte de test.
+
+## 14 décembre 2026 — Inscription par e-mail et validation des vitrines
+
+- SellFlow propose l’inscription par e-mail avec profil Client, Vendeur ou Livreur, mot de passe haché et code de vérification. Google et les sessions PostgreSQL existantes restent pris en charge. Les nouveaux vendeurs préparent leur catalogue en privé avant validation de la publication par un administrateur. Les livreurs accèdent à une équipe après acceptation d’une invitation à leur adresse vérifiée.
+- TypeScript, ESLint, 47 tests Vitest, le build Docker et la comparaison entre les migrations et Prisma passent. Quatre tests Edge passent sur une base isolée avec Mailpit. Ils couvrent le code invalide et son rejet après usage, la déconnexion et la reconnexion, le refus de publication, l’approbation par un administrateur de recette et l’invitation livreur.
+- La sauvegarde a été vérifiée, les 19 migrations sont appliquées et le formulaire d’inscription répond sur le port 3000. Il reste à désigner le compte Google qui exercera l’administration de la plateforme locale et à tester la réception du code dans Gmail en conditions réelles.
+
+## 14 décembre 2026 — Position du livreur et suivi client
+
+- Le livreur peut partager sa position depuis un colis interne **En transit**. PostgreSQL conserve le dernier point du partage et son heure. La fiche vendeur affiche le point précis et le client authentifié voit un point arrondi et les étapes de sa commande vitrine. Le serveur vérifie l’affectation et le propriétaire de la commande. L’arrêt, la réaffectation ou la fin du transit retirent le point. La lecture masque aussi une position ancienne de 90 secondes.
+- `npm.cmd run lint`, `npm.cmd run typecheck`, les 47 tests Vitest, le build Docker et `prisma migrate diff` passent. Trois tests Playwright dans Edge vérifient le GPS émulé, les permissions et le retrait du point, ainsi que les parcours livreur et vitrine. Les tuiles cartographiques sont interceptées dans la recette automatisée.
+- La base locale a été sauvegardée puis mise à jour. Les 18 migrations sont appliquées, les services répondent sur le port 3000 et Mes commandes demande une connexion. Les étapes de répétition figurent dans le [guide des livraisons](docs/livraisons.md#position-pendant-le-trajet).
+
+## 14 décembre 2026 — Rôle Livreur
+
+- Les invitations et la gestion d’équipe acceptent le rôle Livreur. Le commerçant affecte ou réaffecte un colis interne depuis sa fiche. La page Mes livraisons affiche les colis affectés au membre connecté et permet de déclarer En transit, Livrée ou Échec avec un motif. Le serveur vérifie le rôle actif et l’affectation à chaque changement. L’historique attribue les affectations et les changements de statut, et le montant COD reste visible pour les colis en cours.
+- `npm.cmd run lint`, `npm.cmd run typecheck` et les 47 tests Vitest passent. Le build Docker et `prisma migrate diff` passent. Trois tests Playwright dans Edge couvrent le parcours Livreur à 390 px, l’expédition manuelle et les finances. La recette isolée vérifie l’invitation avec Mailpit, l’accès par affectation, la réaffectation, la désactivation d’un membre et l’inscription du statut Livrée dans la fiche vendeur.
+- La migration additive conserve les expéditions existantes et leur association au transporteur. Une sauvegarde de la base locale a été vérifiée avant l’application. La version tourne sur le port 3000, les 17 migrations sont appliquées et la route Livreur demande une connexion. Le suivi de cette étape repose sur les statuts déclarés par le livreur.
+
 ## 8 décembre 2026 — Catalogue dans les commandes manuelles
 
 - Le formulaire Nouvelle commande propose les produits disponibles de la boutique sélectionnée. Il renseigne leur nom et prix et calcule le montant COD à partir des quantités. La saisie libre et la modification du montant COD restent possibles. Le serveur contrôle la disponibilité et le prix du produit sélectionné avant d’enregistrer la commande.

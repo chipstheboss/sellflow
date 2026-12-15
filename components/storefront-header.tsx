@@ -8,6 +8,10 @@ export function StorefrontHeader({ path, signedIn }: { path: string; signedIn: b
     <Brand />
     <nav aria-label="Navigation des boutiques" className="flex flex-wrap items-center gap-3">
       <Link className="text-sm font-semibold text-ink" href="/boutiques">Toutes les boutiques</Link>
+      {signedIn && <>
+        <span className="status-badge">Espace client</span>
+        <Link className="text-sm font-semibold text-ink" href="/mes-commandes">Mes commandes</Link>
+      </>}
       <ThemeToggle />
       {signedIn ? <LogoutButton /> : <Link className="secondary-button" href={`/connexion?next=${encodeURIComponent(path)}`}>Se connecter</Link>}
     </nav>

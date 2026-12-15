@@ -65,6 +65,14 @@ for (const width of [360, 768, 1440]) {
       }
       await context.addCookies([{ name: cookie, value: sessions.merchant, url: origin }]);
       await page.goto(origin + home);
+      const recentOrders = page.getByRole("region", { name: "Commandes récentes" });
+      await expect(recentOrders.getByRole("link", { name: /TEST-AFFECTEE/ })).toHaveAttribute("href", home + "/commandes/" + orderId);
+      await expect(recentOrders.getByRole("link", { name: "Voir toutes les commandes" })).toHaveAttribute("href", home + "/commandes");
+      await expect(page.getByRole("region", { name: "Notifications" }).getByRole("link", { name: "Voir toutes les notifications" }))
+        .toHaveAttribute("href", home + "/notifications");
+      await page.getByLabel("Profil", { exact: true }).click();
+      await expect(page.getByRole("link", { name: "Changer d’espace" })).toHaveAttribute("href", "/espaces");
+      await page.keyboard.press("Escape");
       if (width < 1024) {
         await page.getByRole("button", { name: "Ouvrir le menu" }).click();
         const drawer = page.getByRole("dialog", { name: "Navigation principale" });

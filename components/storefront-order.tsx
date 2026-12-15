@@ -62,6 +62,7 @@ export function StorefrontOrder({ products, path, client, signedIn }: {
     <h2 className="text-2xl font-bold">Commande enregistrée</h2>
     <p className="break-words">Référence <strong>{reference}</strong></p>
     <p>SellFlow envoie la demande de confirmation à <strong className="break-words">{client?.email}</strong>. Ouvrez le lien reçu pour confirmer votre commande.</p>
+    <Link className="primary-button storefront-link" href={`/mes-commandes/${encodeURIComponent(reference)}`}>Suivre ma commande</Link>
     <button className="secondary-button storefront-link" type="button" onClick={() => {
       setReference(undefined);
       setCheckoutId(undefined);
@@ -95,8 +96,8 @@ export function StorefrontOrder({ products, path, client, signedIn }: {
     </section>
     <section className="storefront-card storefront-checkout" aria-labelledby="checkout-title">
       <h2 id="checkout-title" className="flex items-center gap-2 text-xl font-bold"><ShoppingBag size={20} aria-hidden="true" /> Votre commande</h2>
-      {!client ? signedIn ? <p>Connectez-vous avec un compte Google client vérifié pour commander.</p> : <>
-        <p className="text-muted">Connectez-vous avec Google pour choisir vos produits et passer commande.</p>
+      {!client ? signedIn ? <p>Connectez-vous avec un compte client vérifié pour commander.</p> : <>
+        <p className="text-muted">Connectez-vous à votre compte pour choisir vos produits et passer commande.</p>
         <Link className="primary-button" href={`/connexion?next=${encodeURIComponent(path)}`}>Se connecter comme client</Link>
       </> : <>
         {items.length ? <ul className="grid gap-2">{items.map((item) => <li key={item.productId} className="flex justify-between gap-3 border-b border-edge pb-2 text-sm">

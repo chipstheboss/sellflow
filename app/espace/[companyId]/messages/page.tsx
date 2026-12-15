@@ -1,3 +1,4 @@
+import { BackLink, OrderReference } from "@/components/ui/page-links";
 import Link from "next/link";
 import { PrivateFrame } from "@/components/private-frame";
 import { ResendMessage } from "@/components/message-actions";
@@ -36,7 +37,7 @@ export default async function Page(
   const pageHref = (page: number) => `${path}?${new URLSearchParams({ ...filters, page: String(page) })}`;
   return <PrivateFrame title="Journal des messages" wide>
     <nav className="management-actions" aria-label="Journal">
-      <Link href={home}>Retour à l’espace</Link><Link href={`${home}/notifications`}>Notifications</Link>
+      <BackLink href={home}>Retour à l’espace</BackLink><Link href={`${home}/notifications`}>Notifications</Link>
     </nav>
     <form action={path} className="management-section management-form">
       {filters.order && <><input type="hidden" name="order" value={filters.order} /><p>Journal filtré sur une commande.</p></>}
@@ -64,7 +65,7 @@ export default async function Page(
       {journal.messages.length ? <div className="finance-table" role="region" aria-label="Tableau des messages" tabIndex={0}><table>
         <thead><tr><th>Commande et boutique</th><th>Canal et modèle</th><th>Destinataire</th><th>Date</th><th>État et référence</th><th>Renvoi</th></tr></thead>
         <tbody>{journal.messages.map((message) => <tr key={message.id}>
-          <th scope="row"><Link href={`${home}/commandes/${message.orderId}`}>{message.reference}</Link><p>{message.storeName}</p></th>
+          <th scope="row"><Link href={`${home}/commandes/${message.orderId}`}><OrderReference reference={message.reference} /></Link><p>{message.storeName}</p></th>
           <td>{messageChannels[message.channel]} · {messageKinds[message.kind]}<p>{message.customTemplate ? "Personnalisé" : "Par défaut"}</p></td>
           <td>{message.recipientMasked}</td>
           <td><time dateTime={message.createdAt.toISOString()}>{date.format(message.createdAt)}</time>

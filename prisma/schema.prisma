@@ -12,9 +12,22 @@ enum CompanyStatus {
   SUSPENDED
 }
 
+enum RegistrationRole {
+  CLIENT
+  SELLER
+  DRIVER
+}
+
+enum StorefrontApproval {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum MembershipRole {
   MERCHANT
   AGENT
+  DRIVER
 }
 
 enum Currency {
@@ -57,6 +70,7 @@ enum HistoryOrigin {
   AGENT
   CUSTOMER
   SYSTEM
+  DRIVER
 }
 
 enum HistoryEvent {
@@ -69,6 +83,7 @@ enum HistoryEvent {
   PAYOUT_RECORDED
   AUTOMATION_EXECUTED
   DELIVERY_CORRECTED
+  DRIVER_ASSIGNED
 }
 
 enum MessageChannel {
@@ -169,6 +184,7 @@ model User {
   emailVerified   DateTime? @db.Timestamptz(3)
   image           String?
   isPlatformAdmin Boolean   @default(false)
+  registrationRole RegistrationRole?
   createdAt       DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
 
@@ -176,6 +192,27 @@ model User {
   sessions    Session[]
   memberships Membership[]
   storefrontOrders Order[]
+  emailCredential EmailCredential?
+}
+
+model EmailCredential {
+  userId       String @id
+  passwordHash String
+  user         User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model EmailRegistration {
+  email        String           @id
+  id           String           @unique @db.Uuid
+  name         String
+  role         RegistrationRole
+  passwordHash String
+  codeHash     String
+  attempts     Int              @default(0)
+  expiresAt    DateTime         @db.Timestamptz(3)
+  sentAt       DateTime         @db.Timestamptz(3)
+
+  @@index([expiresAt])
 }
 
 model Account {
@@ -214,6 +251,7 @@ model Company {
   name        String
   status      CompanyStatus @default(ACTIVE)
   suspendedAt DateTime?     @db.Timestamptz(3)
+  storefrontApproval StorefrontApproval @default(PENDING)
   createdAt   DateTime      @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime      @updatedAt @db.Timestamptz(3)
 
@@ -238,6 +276,7 @@ model Membership {
 
   invitations    Invitation[]
   assignedOrders Order[]
+  deliveries     Shipment[]
   history        OrderHistory[]
   notifications  Notification[]
   imports        ImportBatch[]
@@ -386,6 +425,7 @@ model Order {
   @@index([companyId, codStatus, createdAt])
   @@index([companyId, codAmount, id])
   @@index([companyId, customerId])
+  @@index([clientUserId, createdAt, id])
 }
 
 model OrderItem {
@@ -546,17 +586,25 @@ model Shipment {
   trackingNumber String
   integrationKey String?
   providerObservedAt DateTime? @db.Timestamptz(3)
+  driverMembershipId String?
+  driverLocationSession String? @db.Uuid
+  driverLocationMembershipVersion DateTime? @db.Timestamptz(3)
+  driverLatitude Float?
+  driverLongitude Float?
+  driverLocationAt DateTime? @db.Timestamptz(3)
   shippedAt      DateTime @db.Timestamptz(3)
   createdAt      DateTime @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime @updatedAt @db.Timestamptz(3)
   order          Order    @relation(fields: [companyId, storeId, orderId], references: [companyId, storeId, id], onDelete: Restrict)
   carrier        Carrier  @relation(fields: [companyId, storeId, carrierId], references: [companyId, storeId, id], onDelete: Restrict)
+  driver         Membership? @relation(fields: [companyId, driverMembershipId], references: [companyId, id], onDelete: Restrict)
 
   @@unique([companyId, orderId])
   @@unique([companyId, storeId, orderId])
   @@unique([companyId, storeId, carrierId, trackingNumber])
   @@unique([companyId, storeId, integrationKey])
   @@index([companyId, storeId, shippedAt])
+  @@index([companyId, driverMembershipId, shippedAt, id])
 }
 
 model Payout {

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BackLink } from "@/components/ui/page-links";
 import { CarrierEditor, StoreForm, TemplateEditor, ToggleStore } from "@/components/management-forms";
 import { PrivateFrame } from "@/components/private-frame";
 import { privatePage, rolePath, tenantAccess } from "@/lib/auth/access";
@@ -37,7 +37,7 @@ export default async function StoreManagement(
   const endpoint = `${apiBase}/${encodeURIComponent(storeId)}`;
 
   return <PrivateFrame title={store?.name ?? "Nouvelle boutique"}>
-    <Link href={`${merchantHome}/gestion`}>Retour à la gestion de l’entreprise</Link>
+    <BackLink href={`${merchantHome}/gestion`}>Retour à la gestion de l’entreprise</BackLink>
     {store && searchParams.created === "1" && <p className="management-success" role="status">Boutique créée.</p>}
     <section className="management-section" aria-labelledby="profile-heading">
       <div className="management-actions management-between"><h2 id="profile-heading">Profil de la boutique</h2>
