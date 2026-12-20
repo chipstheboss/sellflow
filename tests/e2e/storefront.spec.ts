@@ -28,7 +28,7 @@ test("a client checkout sends one confirmation to the verified address without s
   expect((await request.get(path)).status()).toBe(404);
   const config = await request.patch(shopApi, { headers: auth("merchant"), data: {
     name: storeName, city: "Rabat", address: "Adresse de test", contactEmail: "seller@example.test",
-    contactPhone: "+212600123000", confirmationChannels: ["SMS"],
+    contactPhone: "+212600123000", confirmationChannels: ["EMAIL"],
   } });
   expect(config.status()).toBe(200);
 
@@ -106,18 +106,39 @@ test("a client checkout sends one confirmation to the verified address without s
   await page.getByRole("link", { name: "Voir la boutique " + storeName }).click();
   await expect(page.getByLabel("E-mail vérifié")).toHaveValue(verifiedEmail);
   await expect(page.getByLabel("E-mail vérifié")).toHaveJSProperty("readOnly", true);
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.locator(".storefront-menu summary").click();
+  await expect(page.locator(".storefront-menu-panel").getByText("Toutes les boutiques")).toBeVisible();
+  await page.locator(".storefront-menu summary").click();
   await page.getByLabel("Quantité pour Carnet relié").fill("2");
+  const cart = page.locator(".storefront-mobile-cart");
+  await expect(cart).toBeVisible();
+  await expect(cart).toContainText("249");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await cart.getByRole("link").click();
+  await expect(page.locator("#checkout-title")).toBeInViewport();
+  await page.setViewportSize(desktop);
+  await expect(cart).toBeHidden();
   await page.getByLabel("Nom complet").fill(valid.name);
   await page.getByLabel("Téléphone").fill(valid.phone);
   await page.getByLabel("Adresse de livraison").fill(valid.address);
   await page.getByLabel("Ville").fill(valid.city);
-  await expect(page.getByText("249,00 MAD", { exact: true })).toHaveCount(2);
+  await expect(page.getByText("249,00 MAD", { exact: true }).filter({ visible: true })).toHaveCount(2);
   const sent = page.waitForRequest((outgoing) => outgoing.url().endsWith(checkout) && outgoing.method() === "POST");
   await page.getByRole("button", { name: "Passer la commande" }).click();
   const payload = (await sent).postDataJSON();
   const retry = await request.post(checkout, { headers: auth("new"), data: { ...payload, email: valid.email } });
   expect(retry.status()).toBe(200);
   const { reference } = await retry.json() as { reference: string };
+  const changed = await request.post(checkout, {
+    headers: auth("new"), data: { ...payload, items: [{ productId: id, quantity: 3, price: "124.50" }] },
+  });
+  expect(changed.status()).toBe(409);
+  expect((await changed.json()).error).toContain("déjà enregistrée");
+  const originalRetry = await request.post(checkout, { headers: auth("new"), data: payload });
+  expect(originalRetry.status()).toBe(200);
+  expect(await originalRetry.json()).toMatchObject({ reference });
   await expect(page.getByRole("heading", { name: "Commande enregistrée" })).toBeVisible();
   await expect(page.getByText(reference, { exact: true })).toBeVisible();
   expect((await request.get(api + "/orders", { headers: auth("new") })).status()).toBe(404);
@@ -160,6 +181,24 @@ test("a client checkout sends one confirmation to the verified address without s
 
   const after = await request.get(orderApi, { headers: auth("merchant") });
   expect((await after.json()).order.confirmationStatus).toBe("CONFIRMED");
+  const details = {
+    name: valid.name, phone: valid.phone, address: valid.address, city: valid.city, email: verifiedEmail,
+    items: [{ label: "Carnet relié", quantity: 2, unitPrice: "124.50" }], codAmount: "249.00",
+  };
+  for (const changed of [
+    { ...details, codAmount: "250.00" },
+    { ...details, items: [{ ...details.items[0], quantity: 3 }] },
+  ]) expect((await request.patch(orderApi, { headers: auth("merchant"), data: changed })).status()).toBe(409);
+  const address = "18 rue de la recette";
+  expect((await request.patch(orderApi, { headers: auth("merchant"), data: { ...details, address } })).status()).toBe(200);
+  expect((await request.patch(orderApi, {
+    headers: auth("merchant"), data: { internalNote: "Note après confirmation" },
+  })).status()).toBe(200);
+  const savedOrder = await request.get(orderApi, { headers: auth("merchant") });
+  expect((await savedOrder.json()).order).toMatchObject({
+    confirmationStatus: "CONFIRMED", codAmount: "249", shippingAddress: address, internalNote: "Note après confirmation",
+    items: [{ label: "Carnet relié", quantity: 2 }],
+  });
   expect(await searchMail()).toHaveLength(1);
   const unpublish = await request.patch(catalogue, { headers: auth("merchant"), data: { published: false } });
   expect(unpublish.status()).toBe(200);

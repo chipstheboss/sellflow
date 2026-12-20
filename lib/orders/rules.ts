@@ -49,7 +49,7 @@ export function money(value: unknown, label: string, positive: boolean) {
 
 export function orderInput(body: Record<string, unknown>) {
   const phone = normalizedPhone(field(body.phone, "Téléphone", 8, 35));
-  if (!/^\+?\d{8,15}$/.test(phone)) throw new OrderInputError("Téléphone invalide.");
+  if (!/^\+?\d{8,15}$/.test(phone) || /^\+?0+$/.test(phone)) throw new OrderInputError("Téléphone invalide.");
   const email = field(body.email, "E-mail", 0, 254).toLowerCase();
   if (email && !/^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(email)) throw new OrderInputError("E-mail invalide.");
   if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 50) {

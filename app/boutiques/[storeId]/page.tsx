@@ -17,7 +17,7 @@ export default async function Shop({ params }: { params: Promise<{ storeId: stri
   const client = actor?.email && actor.emailVerified && !actor.isPlatformAdmin ? { name: actor.name, email: actor.email } : null;
   return <>
     <a className="skip-link" href="#contenu">Aller au contenu</a>
-    <StorefrontHeader path={path} signedIn={Boolean(actor)} />
+    <StorefrontHeader path={path} actor={actor} />
     <main id="contenu" tabIndex={-1} className="mx-auto grid max-w-6xl gap-7 px-4 pb-12 pt-4 sm:px-8">
       <div className="storefront-banner">
         <div className="grid min-w-0 gap-3">

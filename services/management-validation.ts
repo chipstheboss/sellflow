@@ -1,3 +1,4 @@
+import { integrationMode } from "@/lib/integrations/config";
 import type { MessageChannel } from "@prisma/client";
 import { AccessError } from "@/lib/auth/access";
 import { decodeImageDataUrl } from "@/lib/image-data";
@@ -45,7 +46,7 @@ export function parseStore(body: Record<string, unknown>) {
   if (!/^\+?\d{8,15}$/.test(contactPhone)) throw new AccessError(400, "Numéro de téléphone invalide.");
   const channels = body.confirmationChannels;
   if (!Array.isArray(channels) || !channels.length || channels.length > 3 ||
-      channels.some((channel) => channel !== "WHATSAPP" && !templateChannels.includes(channel))) {
+      channels.some((channel) => (channel === "SMS" && integrationMode() !== "simulated") || (channel !== "WHATSAPP" && !templateChannels.includes(channel)))) {
     throw new AccessError(400, "Sélectionnez au moins un canal de confirmation valide.");
   }
   return {

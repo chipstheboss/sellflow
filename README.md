@@ -10,14 +10,15 @@ Une commande COD passe par plusieurs personnes. Lorsque la confirmation, le suiv
 | --- | --- |
 | Commerçant | Créer un espace, configurer ses boutiques et inviter l’équipe. Saisir ou importer des commandes CSV, les affecter, envoyer une confirmation, suivre les livraisons, rapprocher les versements et consulter les indicateurs. |
 | Agent | Consulter ses commandes affectées et enregistrer le résultat d’un appel. |
-| Client | Confirmer ou annuler depuis un lien temporaire reçu par e-mail ou SMS, sans compte. |
+| Client | Commander avec un compte vérifié et suivre ses commandes. Confirmer ou annuler via un lien temporaire, sans session. |
+| Livreur | Mettre à jour ses colis affectés et partager sa position pendant un trajet. |
 | Administrateur de plateforme | Consulter les états des espaces, les suspendre et les réactiver. |
 
 Les règles par boutique pilotent les demandes de confirmation, les relances et les affectations. Le journal des messages et les notifications renseignent le commerçant sur leur résultat. Voir [les exigences et critères de recette](REQUIREMENTS.md).
 
 ## Architecture et stack
 
-L’interface et les API utilisent **Next.js 16, React 19, TypeScript et Tailwind CSS**. **NextAuth v4** délègue l’identification à Google et conserve les sessions dans **PostgreSQL 16** via **Prisma 5**. PostgreSQL porte les commandes, les droits par espace, les écritures COD et les intentions de traitement.
+L’interface et les API utilisent **Next.js 16, React 19, TypeScript et Tailwind CSS**. **NextAuth v4** conserve les sessions dans **PostgreSQL 16** via **Prisma 5**. La connexion se fait avec Google ou par mot de passe après vérification de l’adresse e-mail. PostgreSQL porte les commandes, les droits par espace, les écritures COD et les intentions de traitement.
 
 Un worker **Node.js 22** réconcilie les intentions PostgreSQL avec la file **Bull 4 / Redis 7**, puis traite les imports et les messages. **Mailpit** reçoit les e-mails de développement et le worker simule le canal SMS. **Docker Compose** orchestre les services. Voir [l’architecture](ARCHITECTURE.md) et [les diagrammes PlantUML](docs/uml/README.md).
 
@@ -58,7 +59,7 @@ if (-not (Test-Path -LiteralPath '.env')) {
 | `WEB_HOST_PORT`, `MAILPIT_HOST_PORT` | Ports locaux, par défaut 3000 et 8025. Modifier aussi `NEXTAUTH_URL` et le callback Google en cas de changement du port web. |
 | `SMS_SIMULATOR_KEY`, `AUTOMATION_LEASE_SECONDS`, `CONFIRMATION_TRUST_PROXY` | Clé interne du simulateur, durée du bail des jobs et confiance dans les en-têtes du proxy. En local, laisser la confiance au proxy à `false`. |
 
-Le fichier `.env` contient les secrets locaux et Git l’ignore. Pour se connecter, créer un client OAuth Web, inscrire les comptes autorisés si l’audience est en mode test et déclarer exactement `http://localhost:3000/api/auth/callback/google`. Voir [la configuration Google OAuth](docs/authentification.md).
+Le fichier `.env` contient les secrets locaux et Git l’ignore. Pour se connecter sans Google en recette, s’inscrire par e-mail et lire le code dans Mailpit. Pour activer Google, créer un client OAuth Web, inscrire les comptes autorisés si l’audience est en mode test et déclarer exactement `http://localhost:3000/api/auth/callback/google`. Voir [la configuration Google OAuth](docs/authentification.md).
 
 ### Démarrer et vérifier les migrations
 
@@ -113,7 +114,9 @@ Pour Playwright, utiliser une stack locale de recette et installer Chromium avec
 
 ## Limites V1 et perspectives
 
-La livraison se pilote manuellement et les reversements saisis représentent des opérations effectuées auprès du transporteur. En développement, les e-mails restent dans Mailpit et les SMS sont simulés. Le COD est en MAD. Les [intégrations V2](docs/integrations.md) ajoutent Shopify, WhatsApp et un adaptateur transporteur, avec un mode de simulation local. Les autres plateformes, les frais et corrections comptables, les abonnements, l’IA et les campagnes marketing restent des perspectives.
+Le commerçant prépare les expéditions et peut les affecter à un livreur interne. Le GPS est facultatif et n’est disponible que pendant le trajet partagé. SellFlow enregistre les encaissements et les reversements : il ne déplace pas l’argent. En développement, les e-mails restent dans Mailpit et les SMS sont simulés. Le COD est en MAD. Les [intégrations V2](docs/integrations.md) ajoutent Shopify, WhatsApp et un adaptateur transporteur, avec un mode de simulation local. Les autres plateformes, les frais et corrections comptables, les abonnements, l’IA et les campagnes marketing restent des perspectives.
+
+Pour la soutenance, privilégier le [parcours local complet](DEMO_GUIDE.md). Les simulations Shopify, WhatsApp et transporteur ne remplacent pas des essais chez les fournisseurs.
 
 ## Documentation
 

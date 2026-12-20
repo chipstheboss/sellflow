@@ -18,7 +18,7 @@ const errors: Record<string, string> = {
 };
 const date = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" });
 
-export function AutomationPanel({ api, ordersPage, initial, whatsapp }: { api: string; ordersPage: string; initial: Data; whatsapp?: boolean }) {
+export function AutomationPanel({ api, ordersPage, initial, whatsapp, simulation }: { api: string; ordersPage: string; initial: Data; simulation?: boolean; whatsapp?: boolean }) {
   const [settings, setSettings] = useState(initial.rules);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ success: boolean; text: string }>();
@@ -54,7 +54,7 @@ export function AutomationPanel({ api, ordersPage, initial, whatsapp }: { api: s
           {row.message && <label>Canal <select value={row.channel ?? ""} onChange={(event) => {
             const value = event.target.value;
             update(row.key, { channel: value === "SMS" || value === "EMAIL" || value === "WHATSAPP" ? value : null });
-          }}><option value="">Canal disponible</option><option value="EMAIL">E-mail</option><option value="SMS">SMS</option>
+          }}><option value="">Canal disponible</option><option value="EMAIL">E-mail</option>{simulation && <option value="SMS">SMS simulé</option>}
             {(whatsapp || row.channel === "WHATSAPP") && <option value="WHATSAPP">WhatsApp</option>}</select></label>}
         </div>
       </fieldset>)}

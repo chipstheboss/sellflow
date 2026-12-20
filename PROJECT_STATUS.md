@@ -1,4 +1,38 @@
 # État du projet
+## 20 décembre 2026 — Mise à jour locale et vérifications
+Le service web local sur 127.0.0.1:3000 utilise maintenant l'image sellflow-skydive-local, construite hors réseau à partir du code courant et des dépendances déjà présentes. compose.override.yaml ne change que l'image web ; le service web a été recréé sans ses dépendances. La base, le worker et les autres services n'ont pas été redémarrés. Le web est healthy.
+
+Vérifications : lint et TypeScript réussis ; 47 tests unitaires réussis ; build Next de production réussi. Le formulaire et le journal ont été vérifiés sur l'image candidate ; le formulaire mis à jour est visible sur 3000. Sur le serveur temporaire, le rafraîchissement manuel, périodique et au retour sur l'onglet du portail livreur a été testé, avec conservation d'une saisie et du partage GPS simulé.
+
+Limites : aucun test E2E complet sur la base réelle, aucun encaissement ni envoi réel testé. La position initiale et la reprise ont été vérifiées en simulation ; le mouvement continu et un trajet mobile réel restent à vérifier. Les intégrations externes non configurées restent indisponibles. La commande fictive TEST SKYDIVE reste dans la base, en échec, non affectée et non encaissée ; elle peut influencer les indicateurs.
+## 20 décembre 2026 — Recette isolée
+
+Sur 3000 : smoke Playwright 2/2 (accueil et santé PostgreSQL, Redis, SMTP) et contrôles ciblés auth/accessibilité 2/2.
+
+En environnement jetable isolé (base et services synthétiques, sans accès externe) : inscription/vérification et rôles 1/1 ; commande manuelle, confirmation téléphonique simulée, affectation, étapes de livraison et comptabilité COD fictive vérifiées. Parcours boutique : achat, e-mail capturé dans Mailpit, confirmation, affectation et suivi client jusqu'à Livrée vérifiés. Aucun vrai message, trajet ou paiement. Ressources temporaires supprimées après les essais.
+
+Périmètre gratuit demandé : WhatsApp, SMS et Shopify hors périmètre ; aucune configuration ni envoi réel pour ces services. Le transport interne a été testé avec des données fictives ; le mouvement GPS sur mobile et l'envoi SMTP vers un destinataire réel restent à vérifier.
+
+## 20 décembre 2026 — Corrections ciblées après essais manuels (avant déploiement)
+
+Code : rejet des téléphones normalisés composés uniquement de zéros ; indication des champs requis et de l'e-mail facultatif ; réinitialisation du journal par navigation complète.
+
+Vérifications : npm run lint (0), tsc --noEmit (0, avant le texte d'aide), test unitaire orders.test.ts (6 tests). Aucun seed ni test DB lancé.
+
+Limites : corrections non déployées dans le conteneur ; réinitialisation du journal non vérifiée sur le nouveau code. Actualisation automatique livreur et GPS restent à vérifier.
+
+## 19 décembre 2026 — Reprise locale sans simulation
+
+- Partir de cet état. Docker web et worker sains, SELLFLOW_V2_MODE=off dans .env et dans les conteneurs. Shopify, WhatsApp et API transporteur désactivés faute de fournisseurs configurés. SMS réservé au mode simulated, bloqué dans les formulaires, la validation et le worker hors test. Gmail SMTP verify OK sans envoi. Mailpit reste une dépendance de Compose.
+- PostgreSQL local uniquement. Schéma sellflow_archive créé pour les 83 références SIM-BI et 7 essais dont GPS. 12 politiques restrictives exclude_pfa et deux fonctions client modifiées. Aucune commande supprimée. Définitions originales dans sellflow_archive.original_functions. Script déjà exécuté dans Documents/ChatGPT/PFA 2/SellFlow_archive_locale.sql. Conserver le schéma et les politiques dans les sauvegardes. Ne pas rejouer ni lancer de seed ou de tests e2e sur cette base. Les nouvelles saisies ne sont pas classées automatiquement.
+- Contrôles SQL sous sellflow_app sur les 3 commerces actifs. Atlas Évasion 2 commandes, Atelier Zellij 1, Maison Papyrus 0. Toutes confirmées et non expédiées, aucune vente authentifiée par ce contrôle. Aucun colis ou reversement visible. Sept transporteurs de démonstration exclus, livraison interne ajoutée à Zellij et Papyrus. Livreur existant chez Atlas uniquement. Aucun changement des rôles.
+- npm test 47/47, parseStore testé via tsx dans les trois modes, docker compose build web worker puis docker compose up -d --no-build --wait web worker, migration checkoutFingerprint appliquée, GET /boutiques 200. Les modifications antérieures du checkout ont été incluses.
+- Suite uniquement avec accord sur les données réelles. Vérifier les catalogues et coordonnées, une commande consentie, le GPS sur appareil sans émulation et la remise effective des fonds. Les reversements sont des écritures manuelles. Le scénario GPS et 249 MAD du support historique reste une recette de test. Prévoir HTTPS accessible pour les téléphones et liens externes.
+
+## 15 décembre 2026 — Accès aux achats depuis l’espace livreur
+
+- Mes livraisons propose un lien vers les commandes personnelles dans un nouvel onglet. L’onglet livreur peut rester ouvert pour poursuivre le partage GPS.
+- ESLint, TypeScript, 47 tests Vitest et le build Docker passent. Le serveur local est à jour.
 
 ## 15 décembre 2026 — Reprise du partage GPS après actualisation
 
@@ -271,3 +305,25 @@ Le dossier de travail était vide à l’ouverture. Une base SellFlow distincte 
 ## Phase suivante
 
 Rattacher la base applicative au dossier de travail, corriger la configuration ou les imports de la suite analytics, établir une référence de tests, puis livrer Compose, les migrations et le socle d’accès. Les décisions ouvertes sur les liens simulés, le CSV, l’affectation et les indicateurs figurent dans [ARCHITECTURE.md](ARCHITECTURE.md).
+
+### Contrôle sur PC — catalogue et préparation du flux
+
+- GET local 200 pour la santé, la liste, les 3 vitrines et les 12 images WebP. Chaque boutique publiée a 4 articles actifs avec prix et description. Les coordonnées restent des exemples, le stock physique est à confirmer. Batistar est hors vitrine.
+- Atlas Évasion, commande finissant par 14DD259E, une gourde à 159 MAD, compte client lié, confirmée et éligible à l’expédition selon sellflow_shipping_details_valid. Le dossier de 338 MAD ne possède pas de compte client lié. Rôles vendeur et livreur actifs.
+- Suite sur localhost PC avec localisation du navigateur sans émulation. Aucun nouvel achat, envoi de mail, changement de statut, encaissement ou reversement lors de ce contrôle. Attendre la sélection de la commande et les événements réels.
+
+### Navigation client et livreur
+- L’en-tête des vitrines, commandes personnelles et suivi propose un accès direct par entreprise livreur active. Test dans la session locale depuis Mes commandes vers Mes livraisons Atlas Évasion réussi. ESLint ciblé, 47 tests Vitest et build Docker réussis. Web redéployé et sain.
+Reprise commande B3BB9CC6 — 1 serviette Atlas Évasion à 89 MAD, Bouskoura. Créée via Edge normal client. Journal EMAIL SENT et statut PENDING des deux côtés. Gmail client à confirmer sur PC. Ne pas recréer. Vendeur navigateur Codex, livreur Edge InPrivate. Aucun envoi physique ni encaissement attesté.
+Suite B3BB9CC6 — message Gmail retrouvé, référence et destinataire contrôlés, confirmation client en deux étapes. Expédition interne ATLAS-B3BB9CC6, affectation et transit via Edge InPrivate. Localisation du PC autorisée une fois, cartes vendeur et client vues, arrêt et disparition vérifiés. PostgreSQL CONFIRMED / IN_TRANSIT, coordonnées effacées, montant encaissé nul, aucun reversement. Interface finances verrouillée avant livraison. Attendre confirmation des faits de livraison, encaissement et remise avant saisie.
+Prisma Studio local — lancer .\studio-local.ps1 depuis PowerShell avec Docker SellFlow actif. http://localhost:5555 sur boucle locale uniquement. Arrêt via docker stop sellflow-studio. Rôle sellflow_studio SELECT sur 27 vues filtrées, secrets masqués, données personnelles encore visibles. Moteur partagé PRISMA_QUERY_ENGINE_LIBRARY pour corriger erreur TLS. Health HTTP 200, 27 modèles lus via client et 4 commandes affichées dans Studio.
+B3BB9CC6 — Test PFA autorisé sans argent réel. Livraison via commerçant, collecte 89 MAD et reversement unique PFA-COD-B3BB9CC6 validés via SellFlow. DELIVERED / PAID_OUT, solde nul. Archivé dans sellflow_archive.orders et politique restrictive exclude_pfa_b3bb9cc6 sur les 11 tables concernées. Consultation dédiée http://localhost:5556 via Studio-PFA89.ps1 et PFA89.prisma dans Documents/ChatGPT/PFA 2 (Docker sellflow-pfa89, vues pfa89). Ne pas ressaisir.
+Tests PFA trois comptes : deux commandes client Atlas Évasion 89 MAD créées via Edge, CD6C3CE2 livraison prévue avec reversements 40 + 49, DA27EE24 échec puis retour. Toutes deux PENDING, EMAIL SENT. Ne pas recréer. Client bloqué sur livraisons vendeur et route livreur, vendeur bloqué sur livreur et administration. Vitest finance et auth-paths 5/5. En attente de Gmail client et Edge InPrivate livreur. Archiver ces deux essais après vérification.
+CD6C3CE2 et DA27EE24 confirmées via leurs liens Gmail et expédiées via commerçant. CD6C3CE2 affectée au livreur, DA27EE24 volontairement non affectée pour contrôle de visibilité. Accès client à finances et détail vendeur refusés, suivi client inaccessible au vendeur. Encaissement bloqué avant livraison. Edge InPrivate visible mais capture de fenêtre impossible. Le retour après échec relève du vendeur selon lib/shipping.ts.
+Tests PFA terminés via trois sessions. Livreur CD6C3CE2 transit et livré, partage PC relancé après permission, cartes vendeur et client puis GPS effacé. Vendeur collecte 89, reversements 40 puis 49, solde nul. DA27EE24 absent avant affectation, transit puis échec avec motif par livreur, retournée par vendeur, non encaissée. Contrôles UI et SELECT PostgreSQL réussis. Deux commandes archivées, politiques exclude_pfa_cd6c3ce2 et exclude_pfa_da27ee24. Ne pas recréer. Réception directe dans Gmail client à vérifier, liens reçus dans la boîte associée. Compte rendu et CSV dans PFA 2.
+20/12 — Audit Docker. Local sellflow sur 3000 avec compose.override.yaml et sellflow-skydive-local. Démo distincte sellflow-tunnel-demo sur 3001 et tunnel Cloudflare laissés arrêtés, volume PostgreSQL indépendant, Mailpit. Contrôle TypeScript et ESLint ciblé réussis. SMTP inchangé. Courriel E2831EBE reçu en spam puis signalé légitime. Modèle par défaut de confirmation e-mail révisé, identifiant généré par Nodemailer, worker reconstruit. Vitest 49/49. Deuxième essai 3937F94F livré dans la boîte de réception du client depuis le compte SMTP SellFlow, lien ouvert sur le PC et référence vérifiée, sans valider ni expédier. Ne pas confondre les deux essais avec des ventes.
+
+20/12 — Consolidation locale mobile. pg_dump -Fc restauré par pg_restore dans une base temporaire puis contrôlé (99 commandes, 7 utilisateurs, 30 reversements, 93 archives, 66 politiques). Sauvegarde dans %LOCALAPPDATA%\SellFlowBackups\20261220-153504 avec rôles sans mots de passe et ancien compose.override.yaml. Ancienne image active sellflow-skydive-local conservée. Suppression ciblée des 13 conteneurs arrêtés v2-test-0e5debeb, tunnel-demo et tunnel-public, volumes conservés. docker compose build web puis up -d --no-deps --wait web sur sellflow-web. Service db dédié aux migrations, npm run db:status à jour (20), compte web restreint. SMTP principal inchangé.
+Vitest 49/49, lint, typecheck, git diff --check, Edge smoke 2/2 sur 3000. Recette isolée avec Mailpit sur 3197, Playwright driver-deliveries, finance, delivery-location, interface et storefront 8/8 après adaptation du test au canal EMAIL et aux montants visibles. Menu, panier à 360 px, filtres, navigation à 360/768/1440 px, confirmation, droits livreur, géolocalisation de test et reversements partiels. Pas de téléphone physique ni d’envoi Gmail pour cette recette. Projet jetable sellflow-check-153504 retiré après essais.
+
+20/12 — Regroupement des évolutions locales sur finalisation-sellflow. Contrôles avant publication avec git diff --cached --check et Vitest. Les sauvegardes et paramètres privés restent hors dépôt.

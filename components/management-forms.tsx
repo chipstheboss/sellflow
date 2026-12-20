@@ -58,7 +58,7 @@ type StoreProfile = {
   logoUrl: string | null; senderName: string | null; confirmationChannels: MessageChannel[]; active: boolean;
 };
 
-export function StoreForm({ apiBase, pageBase, profile, whatsapp }: { apiBase: string; pageBase: string; profile?: StoreProfile; whatsapp?: boolean }) {
+export function StoreForm({ apiBase, pageBase, profile, whatsapp, simulation }: { apiBase: string; pageBase: string; profile?: StoreProfile; simulation?: boolean; whatsapp?: boolean }) {
   const { save, feedback, busy } = useSave();
   const [logo, setLogo] = useState(profile?.logoUrl ?? "");
   const [fileNotice, setFileNotice] = useState<Feedback | null>(null);
@@ -122,8 +122,8 @@ export function StoreForm({ apiBase, pageBase, profile, whatsapp }: { apiBase: s
       <div className="management-actions">
         <label className="management-check"><input type="checkbox" name="confirmationChannels" value="EMAIL"
           defaultChecked={profile ? profile.confirmationChannels.includes("EMAIL") : true} /> E-mail</label>
-        <label className="management-check"><input type="checkbox" name="confirmationChannels" value="SMS"
-          defaultChecked={profile?.confirmationChannels.includes("SMS")} /> SMS</label>
+        {simulation && <label className="management-check"><input type="checkbox" name="confirmationChannels" value="SMS"
+          defaultChecked={profile?.confirmationChannels.includes("SMS")} /> SMS simulé</label>}
         {(whatsapp || profile?.confirmationChannels.includes("WHATSAPP")) && <label className="management-check">
           <input type="checkbox" name="confirmationChannels" value="WHATSAPP" defaultChecked={profile?.confirmationChannels.includes("WHATSAPP")} /> WhatsApp
         </label>}

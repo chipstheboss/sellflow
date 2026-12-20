@@ -70,7 +70,14 @@ export function StorefrontOrder({ products, path, client, signedIn }: {
     }}>Nouvelle commande</button>
   </section>;
 
-  return <form onSubmit={order} className="storefront-layout">
+  return <form onSubmit={order} className={items.length ? "storefront-layout storefront-layout-with-cart" : "storefront-layout"}>
+    {client && items.length > 0 && <div className="storefront-mobile-cart">
+      <a className="primary-button" href="#checkout-title">
+        <ShoppingBag size={18} aria-hidden="true" />
+        <span>Panier</span>
+        <strong aria-live="polite">{mad(total)}</strong>
+      </a>
+    </div>}
     <section className="grid min-w-0 gap-4" aria-labelledby="products-title">
       <h2 id="products-title" className="text-2xl font-bold">Produits</h2>
       <ul className="grid gap-3 sm:grid-cols-2">
@@ -95,7 +102,7 @@ export function StorefrontOrder({ products, path, client, signedIn }: {
       </ul>
     </section>
     <section className="storefront-card storefront-checkout" aria-labelledby="checkout-title">
-      <h2 id="checkout-title" className="flex items-center gap-2 text-xl font-bold"><ShoppingBag size={20} aria-hidden="true" /> Votre commande</h2>
+      <h2 id="checkout-title" tabIndex={-1} className="flex items-center gap-2 text-xl font-bold"><ShoppingBag size={20} aria-hidden="true" /> Votre commande</h2>
       {!client ? signedIn ? <p>Connectez-vous avec un compte client vérifié pour commander.</p> : <>
         <p className="text-muted">Connectez-vous à votre compte pour choisir vos produits et passer commande.</p>
         <Link className="primary-button" href={`/connexion?next=${encodeURIComponent(path)}`}>Se connecter comme client</Link>
@@ -114,7 +121,10 @@ export function StorefrontOrder({ products, path, client, signedIn }: {
           <label className="storefront-field">Adresse de livraison <input name="address" autoComplete="street-address" minLength={3} maxLength={240} required /></label>
           <label className="storefront-field">Ville <input name="city" autoComplete="address-level2" minLength={2} maxLength={100} required /></label>
         </div>
-        {error && <p className="management-error" role="alert">{error}</p>}
+        {error && <>
+          <p className="management-error" role="alert">{error}</p>
+          <Link href="/mes-commandes">Vérifier mes commandes</Link>
+        </>}
         <button type="submit" className="primary-button" disabled={!items.length || busy}>{busy ? "Enregistrement…" : "Passer la commande"}</button>
       </>}
     </section>

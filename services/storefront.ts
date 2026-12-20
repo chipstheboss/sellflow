@@ -3,7 +3,7 @@ import { AccessError, tenantAccess, type Actor } from "@/lib/auth/access";
 import { digest } from "@/lib/confirmation/security";
 import { decodeImageDataUrl } from "@/lib/image-data";
 import { storeLogoLimit } from "@/lib/management/config";
-import { money, OrderInputError } from "@/lib/orders/rules";
+import { money, normalizedPhone, OrderInputError } from "@/lib/orders/rules";
 import { productPhotoLimit, productPhotoTypes } from "@/lib/product-photo";
 import { prisma, withCompany } from "@/repositories/database";
 import { queueConfirmation } from "./automation-intents";
@@ -222,14 +222,23 @@ export async function checkout(actor: Actor, storeId: string, body: Record<strin
       SELECT id FROM public."Store" WHERE id = ${storeId} AND "companyId" = ${companyId}
         AND active AND "storefrontPublished" FOR SHARE`;
     if (!open.length) throw new AccessError(404, "Boutique indisponible.");
+    const items = checkoutLines(body.items);
     const lockKey = JSON.stringify([clientUserId, key.checkoutId]);
+    const text = (value: unknown) => typeof value === "string" ? value.trim() : null;
+    const checkoutFingerprint = digest(JSON.stringify([
+      lockKey, email, text(body.name), normalizedPhone(text(body.phone) ?? ""), text(body.address), text(body.city),
+      [...items].sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0),
+    ]));
     await lockReference(tx, companyId, storeId, lockKey);
     const existing = await tx.order.findUnique({
-      where: { companyId_storeId_clientUserId_checkoutId: key }, select: { reference: true },
+      where: { companyId_storeId_clientUserId_checkoutId: key }, select: { reference: true, checkoutFingerprint: true },
     });
-    if (existing) return existing;
-
-    const items = checkoutLines(body.items);
+    if (existing) {
+      if (existing.checkoutFingerprint !== checkoutFingerprint) {
+        throw new AccessError(409, "Une commande est déjà enregistrée pour cet envoi. Vérifiez-la dans Mes commandes avant d’en passer une autre.");
+      }
+      return { reference: existing.reference };
+    }
     const products = await tx.$queryRaw<{ id: string; name: string; price: Prisma.Decimal }[]>`
       SELECT id, name, price FROM public."StoreProduct" WHERE "companyId" = ${companyId} AND "storeId" = ${storeId}
         AND active AND id IN (${Prisma.join([...items.keys()])}) ORDER BY id FOR SHARE`;
@@ -253,7 +262,7 @@ export async function checkout(actor: Actor, storeId: string, body: Record<strin
     if (!allowed) throw new AccessError(429, "Trop de commandes récentes. Réessayez dans une minute.");
 
     const order = await insertOrder(tx, { company: { id: companyId }, membership: null }, storeId, input, "STOREFRONT", {
-      clientUserId, checkoutId: key.checkoutId,
+      clientUserId, checkoutId: key.checkoutId, checkoutFingerprint,
     });
     await queueConfirmation(tx, { companyId, storeId, orderId: order.id }, "EMAIL");
     return { reference: order.reference };

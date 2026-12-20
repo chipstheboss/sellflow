@@ -1,5 +1,6 @@
 import { ExternalLink, ShoppingBag } from "lucide-react";
 import Link from "next/link";
+import { DriverRefresh } from "@/components/driver-refresh";
 import { DriverLocationSharing } from "@/components/driver-location-sharing";
 import { DriverStatusForm } from "@/components/driver-status-form";
 import { PrivateFrame } from "@/components/private-frame";
@@ -23,6 +24,7 @@ export default async function DriverPage({ params }: { params: Promise<{ company
       Mes commandes personnelles
       <ExternalLink size={15} aria-hidden="true" />
     </Link>
+    <DriverRefresh />
     {deliveries.length === 0 && <p>Aucun colis ne vous a été affecté.</p>}
     <div className="grid items-start gap-4 lg:grid-cols-2">
       {deliveries.map(({ id, orderId, trackingNumber, order }) => {

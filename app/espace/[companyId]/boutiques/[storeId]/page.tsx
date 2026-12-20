@@ -43,7 +43,7 @@ export default async function StoreManagement(
       <div className="management-actions management-between"><h2 id="profile-heading">Profil de la boutique</h2>
         {store && <span>{store.active ? "Active" : "Désactivée"}</span>}
       </div>
-      <StoreForm apiBase={apiBase} pageBase={pageBase} profile={store ?? undefined} whatsapp={integrations?.whatsapp} />
+      <StoreForm apiBase={apiBase} pageBase={pageBase} profile={store ?? undefined} simulation={integrationMode() === "simulated"} whatsapp={integrations?.whatsapp} />
       {store && <ToggleStore endpoint={endpoint} active={store.active} />}
     </section>
     {store && <>
@@ -61,7 +61,7 @@ export default async function StoreManagement(
       </section>
       <section className="management-section" aria-labelledby="templates-heading">
         <h2 id="templates-heading">Modèles de messages</h2>
-        {templateChannels.map((channel) => <div className="management-template-group" key={channel}>
+        {templateChannels.filter(channel => channel !== "SMS" || integrationMode() === "simulated").map((channel) => <div className="management-template-group" key={channel}>
           <h3>{channel === "EMAIL" ? "E-mail" : "SMS"}</h3>
           {templateKinds.map((kind) => {
             const template = store.templates.find((item) => item.channel === channel && item.kind === kind);
@@ -73,7 +73,7 @@ export default async function StoreManagement(
         </div>)}
       </section>
       {integrations && <IntegrationPanel api={`${endpoint}/integrations`} data={integrations} />}
-      {automations && <AutomationPanel api={`${endpoint}/automations`} ordersPage={`${merchantHome}/commandes`} initial={automations} whatsapp={integrations?.whatsapp} />}
+      {automations && <AutomationPanel api={`${endpoint}/automations`} ordersPage={`${merchantHome}/commandes`} initial={automations} simulation={integrationMode() === "simulated"} whatsapp={integrations?.whatsapp} />}
     </>}
   </PrivateFrame>;
 }

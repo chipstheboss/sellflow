@@ -1,3 +1,4 @@
+import { integrationMode } from "@/lib/integrations/config";
 import { AccessError, tenantAccess, type Actor } from "@/lib/auth/access";
 import { rules } from "@/lib/automation/config";
 import type { MessageChannel } from "@prisma/client";
@@ -41,6 +42,7 @@ export function saveAutomationSettings(actor: Actor, companyId: string, storeId:
       const input = body[rule.key];
       if (!input || typeof input !== "object") throw new AccessError(400, "Configuration de règle manquante.");
       const { active, delayMinutes, channel } = input as Record<string, unknown>;
+      if (channel === "SMS" && integrationMode() !== "simulated") throw new AccessError(400, "SMS indisponible. Choisissez l’e-mail.");
       if (typeof active !== "boolean" || typeof delayMinutes !== "number" || !Number.isInteger(delayMinutes)
         || delayMinutes < 0 || delayMinutes > 43200 || (channel !== null && channel !== "EMAIL" && channel !== "SMS" && channel !== "WHATSAPP")
         || (!rule.message && channel !== null)) {

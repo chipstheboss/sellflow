@@ -9,10 +9,10 @@ import { customerOrders } from "@/services/customer-tracking";
 export const dynamic = "force-dynamic";
 
 export default async function MyOrders() {
-  const orders = await privatePage("/mes-commandes", customerOrders);
+  const { actor, orders } = await privatePage("/mes-commandes", async actor => ({ actor, orders: await customerOrders(actor) }));
   const date = new Intl.DateTimeFormat("fr-MA", { dateStyle: "medium", timeZone: "Africa/Casablanca" });
   return <>
-    <StorefrontHeader path="/mes-commandes" signedIn />
+    <StorefrontHeader path="/mes-commandes" actor={actor} />
     <main className="mx-auto grid max-w-6xl gap-5 px-4 py-6 sm:px-8">
       <h1 className="text-3xl font-bold">Mes commandes</h1>
       {orders.length === 0 ? <p>Aucune commande passée depuis une vitrine avec ce compte.</p> : <ul className="grid gap-3 sm:grid-cols-2">

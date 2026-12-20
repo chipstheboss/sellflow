@@ -13,7 +13,7 @@ export default async function Shops({ searchParams }: { searchParams: Promise<{ 
   const next = stores.length > shown.length ? shown.at(-1)?.id : undefined;
   return <>
     <a className="skip-link" href="#contenu">Aller au contenu</a>
-    <StorefrontHeader path="/boutiques" signedIn={Boolean(actor)} />
+    <StorefrontHeader path="/boutiques" actor={actor} />
     <main id="contenu" tabIndex={-1} className="mx-auto grid max-w-6xl gap-7 px-4 pb-12 pt-4 sm:px-8">
       <div className="storefront-banner">
         <div className="grid gap-3">

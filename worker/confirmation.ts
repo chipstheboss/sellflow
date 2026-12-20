@@ -2,7 +2,7 @@ import type { MessageChannel, MessageKind } from "@prisma/client";
 import { withCompany } from "../repositories/database";
 import { defaultTemplateBodies, templateLabels, withConfirmationOrderDetails } from "../lib/management/config";
 import { newToken, digest } from "../lib/confirmation/security";
-import { sendConfirmationEmail, sendSimulatedSms } from "../lib/confirmation/messages";
+import { confirmationEmailContent, sendConfirmationEmail, sendSimulatedSms } from "../lib/confirmation/messages";
 import { maskRecipient } from "../services/confirmation-send";
 import { lockOrder, transitionConfirmation } from "../services/orders";
 import { RetryableJobError, type ClaimedJob } from "./jobs";
@@ -93,6 +93,11 @@ async function reserve(job: ClaimedJob, kind: MessageKind, channel: MessageChann
     }
     const values = { confirmationLink, customerName: order.customer.name, reference: order.reference,
       storeName: order.store.name, codAmount: order.codAmount.toFixed(2) };
+    if (kind === "CONFIRMATION" && channel === "EMAIL" && !template) {
+      return { id: log.id, tokenId, channel, recipient, recipientMasked, confirmationLink,
+        sender: order.store.senderName ?? order.store.name,
+        ...confirmationEmailContent(values.storeName, values.reference, values.codAmount, confirmationLink) };
+    }
     const messageBody = template?.body ?? defaultTemplateBodies[kind];
     const body = kind === "CONFIRMATION" && channel === "EMAIL"
       ? withConfirmationOrderDetails(messageBody)
@@ -104,6 +109,7 @@ async function reserve(job: ClaimedJob, kind: MessageKind, channel: MessageChann
 }
 
 export async function sendOrderMessage(job: ClaimedJob, kind: MessageKind, channel: MessageChannel): Promise<Outcome> {
+  if (channel === "SMS" && integrationMode() !== "simulated") return "FAILED";
   const message = await reserve(job, kind, channel);
   if ("outcome" in message) return message.outcome ?? "FAILED";
   let providerReference: string;
@@ -115,7 +121,7 @@ export async function sendOrderMessage(job: ClaimedJob, kind: MessageKind, chann
     } else if (message.channel === "WHATSAPP") {
       providerReference = await sendWhatsapp(message.recipient, kind, message.confirmationLink);
     } else {
-      providerReference = await sendConfirmationEmail(message.recipient, message.subject, message.text, message.id);
+      providerReference = await sendConfirmationEmail(message.recipient, message.subject, message.text);
     }
   } catch (error) {
     const smtp = error as { code?: string; command?: string; responseCode?: number };

@@ -19,6 +19,8 @@ describe("COD order rules", () => {
     expect(orderInput({ ...base, items }).items).toHaveLength(2);
     expect(() => orderInput({ ...base, items: [] })).toThrow("lignes");
     expect(() => orderInput({ ...base, items: [{ ...items[0], quantity: 0 }] })).toThrow("quantité");
+    expect(() => orderInput({ ...base, phone: "0000000000", items })).toThrow("Téléphone invalide");
+    expect(() => orderInput({ ...base, phone: "+00 000 000 00", items })).toThrow("Téléphone invalide");
   });
 
   it("separates final confirmation and delivery states", () => {

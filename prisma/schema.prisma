@@ -383,6 +383,7 @@ model Order {
   externalReference      String?
   clientUserId           String?
   checkoutId             String?
+  checkoutFingerprint    String?     @db.Char(64)
   source                 OrderSource        @default(MANUAL)
   shippingAddress        String
   shippingCity           String

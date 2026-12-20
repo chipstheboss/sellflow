@@ -41,7 +41,7 @@ const orderCreationNotes: Record<OrderSource, string> = {
 };
 
 export async function insertOrder(tx: Prisma.TransactionClient, context: { company: { id: string }; membership: { id: string } | null },
-  storeId: string, data: OrderInput, source: OrderSource, checkout?: { clientUserId: string; checkoutId: string }) {
+  storeId: string, data: OrderInput, source: OrderSource, checkout?: { clientUserId: string; checkoutId: string; checkoutFingerprint: string }) {
   const companyId = context.company.id;
   const { customer, items, ...fields } = data;
   const row = await tx.customer.create({ data: { companyId, ...customer }, select: { id: true } });
@@ -133,6 +133,19 @@ export function updateOrder(actor: Actor, companyId: string, orderId: string, bo
         throw new AccessError(409, "Les coordonnées, les lignes et le montant sont verrouillés pendant la réservation du colis ou après expédition.");
       }
       const { customer, items, ...fields } = parseOrder(body);
+      const confirmed = order.confirmationStatus === "CONFIRMED";
+      if (confirmed) {
+        const saved = await tx.orderItem.findMany({
+          where: { companyId, orderId }, select: { label: true, quantity: true, unitPrice: true },
+        });
+        const lineKey = ({ label, quantity, unitPrice }: OrderInput["items"][number]) => JSON.stringify([label, quantity, unitPrice]);
+        const original = saved.map((line) => lineKey({ ...line, unitPrice: line.unitPrice.toFixed(2) })).sort();
+        const proposed = items.map(lineKey).sort();
+        if (order.codAmount.toFixed(2) !== fields.codAmount || original.length !== proposed.length ||
+            original.some((line, index) => line !== proposed[index])) {
+          throw new AccessError(409, "Les articles et le montant COD ne peuvent plus changer après confirmation.");
+        }
+      }
       await lockReference(tx, companyId, order.storeId, fields.externalReference);
       // Use a new snapshot on edit so older orders sharing this customer retain their contact data.
       if (order.source === "STOREFRONT") {
@@ -140,10 +153,10 @@ export function updateOrder(actor: Actor, companyId: string, orderId: string, bo
         customer.email = originalContact.email;
       }
       const contact = await tx.customer.create({ data: { companyId, ...customer }, select: { id: true } });
-      await tx.orderItem.deleteMany({ where: { companyId, orderId } });
+      if (!confirmed) await tx.orderItem.deleteMany({ where: { companyId, orderId } });
       await tx.order.update({
         where: { id: orderId },
-        data: { ...fields, customerId: contact.id, items: { create: items } },
+        data: { ...fields, customerId: contact.id, ...(!confirmed && { items: { create: items } }) },
       });
     }
     await tx.orderHistory.create({

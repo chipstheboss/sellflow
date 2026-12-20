@@ -34,7 +34,7 @@ function Notice({ value }: { value?: { error?: boolean; text: string } }) {
 
 type Initial = {
   storeId: string; name: string; phone: string; email: string | null; address: string; city: string;
-  codAmount: string; externalReference: string | null; internalNote: string | null; verifiedEmail?: boolean;
+  codAmount: string; externalReference: string | null; internalNote: string | null; verifiedEmail?: boolean; pricingLocked?: boolean;
   items: { label: string; quantity: number; unitPrice: string }[];
 };
 
@@ -87,6 +87,7 @@ export function OrderForm({ api, page, stores = [], initial }: {
       "Commande enregistrée.", initial ? undefined : (data) => `${page}/${data.id}?created=1`);
   }
   return <form className="account-form management-form" onSubmit={submit}>
+    <p>Champs obligatoires : nom, téléphone, ville, adresse, produit, quantité, prix unitaire et montant COD. À la création, choisissez aussi une boutique.</p>
     {!initial && <label>Boutique <select name="storeId" required value={storeId} onChange={(event) => changeStore(event.target.value)}>
       <option value="">Choisir une boutique active</option>
       {stores.map(({ id, name }) => <option value={id} key={id}>{name}</option>)}
@@ -97,12 +98,14 @@ export function OrderForm({ api, page, stores = [], initial }: {
         <label>Téléphone <input name="phone" type="tel" required maxLength={35} defaultValue={initial?.phone} /></label>
         <label>{initial?.verifiedEmail ? "E-mail vérifié du client" : "E-mail du client"}
           <input name="email" type="email" maxLength={254} defaultValue={initial?.email ?? ""} readOnly={initial?.verifiedEmail} />
+          <small>Facultatif ; nécessaire pour les messages par e-mail.</small>
         </label>
         <label>Ville <input name="city" required minLength={2} maxLength={100} defaultValue={initial?.city} /></label>
         <label>Adresse de livraison <input name="address" required minLength={3} maxLength={240} defaultValue={initial?.address} /></label>
       </div>
     </fieldset>
-    <fieldset className="management-box"><legend>Produits</legend>
+    {initial?.pricingLocked && <p>Les articles et le montant COD sont verrouillés après confirmation. Les coordonnées et la note restent modifiables avant expédition.</p>}
+    <fieldset className="management-box" disabled={initial?.pricingLocked}><legend>Produits</legend>
       {items.map((item, index) => <div key={item.key} className="account-form management-form">
         {!initial && <label>Catalogue · produit {index + 1}
           <select disabled={!store?.products.length} value={item.productId} onChange={(event) => {
@@ -130,7 +133,7 @@ export function OrderForm({ api, page, stores = [], initial }: {
     </fieldset>
     <div className="management-grid">
       <div className="account-form management-form">
-        <label>Montant COD (MAD) <input name="codAmount" inputMode="decimal" required value={codAmount ?? suggestedAmount}
+        <label>Montant COD (MAD) <input name="codAmount" inputMode="decimal" required readOnly={initial?.pricingLocked} value={codAmount ?? suggestedAmount}
           onChange={(event) => setCodAmount(event.target.value)} /></label>
         {!initial && codAmount !== null && suggestedAmount && <div className="management-actions">
           <button className="secondary-button" type="button" onClick={() => setCodAmount(null)}>Utiliser le total des produits</button>

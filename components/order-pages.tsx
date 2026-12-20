@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { MembershipRole } from "@prisma/client";
 import { PrivateFrame } from "./private-frame";
 import { AssignmentForm, DecisionForm, OrderForm, OrderNote } from "./order-forms";
+import { OrderFilters } from "./order-filters";
 import { ConfirmationJournal } from "./confirmation-journal";
 import { AccessError, privatePage, rolePath } from "@/lib/auth/access";
 import { orderDetails, orderList, orderOptions } from "@/services/order-access";
@@ -72,8 +73,11 @@ export async function OrdersListPage({ companyId, role, query }: { companyId: st
     <form action={path} className="management-section account-form management-form">
       {filters.ready === "1" && <><input type="hidden" name="ready" value="1" /><p>Commandes prêtes à expédier</p></>}
       {filters.shipped === "1" && <><input type="hidden" name="shipped" value="1" /><p>Commandes déjà expédiées, quel que soit leur état de livraison actuel.</p></>}
-      <div className="management-grid">
+      <div className="management-grid order-search">
         <label>Rechercher <input name="q" defaultValue={filters.q} placeholder="Référence, nom ou téléphone" maxLength={120} /></label>
+      </div>
+      <OrderFilters activeCount={["store", "agent", "from", "to", "confirmation", "delivery", "cod", "sort"].filter(key => filters[key] && !(key === "sort" && filters[key] === "newest")).length}>
+      <div className="management-grid">
         <label>Boutique <select name="store" defaultValue={filters.store ?? ""}>
           <option value="">Toutes</option>{options.stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
         </select></label>
@@ -91,6 +95,7 @@ export async function OrdersListPage({ companyId, role, query }: { companyId: st
           <option value="amountAsc">Montant croissant</option><option value="amountDesc">Montant décroissant</option>
         </select></label>
       </div>
+      </OrderFilters>
       <div className="management-actions"><button className="secondary-button">Filtrer</button><Link href={path}>Réinitialiser</Link></div>
       {filterError && <p role="alert" className="management-error">{filterError}</p>}
     </form>
@@ -159,7 +164,7 @@ export async function OrderDetailPage({ companyId, orderId, role, created }: {
         <h2>Modifier la commande</h2>
         {editable ? <OrderForm api={`${api}/${order.id}`} page={home} initial={{
           storeId: order.store.id, ...contact, address: order.shippingAddress, city: order.shippingCity,
-          verifiedEmail: order.source === "STOREFRONT",
+          verifiedEmail: order.source === "STOREFRONT", pricingLocked: order.confirmationStatus === "CONFIRMED",
           externalReference: order.externalReference, internalNote: order.internalNote, codAmount: order.codAmount.toFixed(2),
           items: order.items.map((item) => ({ ...item, unitPrice: item.unitPrice.toFixed(2) })),
         }} /> : <>

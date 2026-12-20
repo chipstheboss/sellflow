@@ -1,5 +1,14 @@
 # Rapport de tests SellFlow
 
+## Recette de finalisation du 17 décembre 2026
+
+- Lint, TypeScript, build Docker de production et **47 tests Vitest réussis**.
+- Les **20 migrations** s’appliquent à une base PostgreSQL neuve et isolée ; PostgreSQL, Redis et Mailpit sont opérationnels.
+- **23 scénarios Playwright réussis sous Edge**, aucun échec. Le scénario nécessitant une configuration de webhooks en mode connecté a été exclu ; les intégrations ont été testées en simulation.
+- Les tests ciblés vérifient le rejeu identique sans doublon, le rejet d’un panier modifié, la protection des articles et du montant après confirmation, le maintien de l’édition de l’adresse et de la note, et le menu sur mobile.
+- Recette de **249 MAD** : vitrine, e-mail Mailpit, livreur, GPS émulé, livraison, encaissement puis reversements de 100 et 149 MAD, solde de **0 MAD**. Aucun fournisseur réel n’a été sollicité.
+- Cette recette n’a pas migré la base habituelle. Le rapport de charge ci-dessous décrit la recette antérieure.
+
 ## Environnement
 
 Recette du 3 décembre 2026 sur Windows avec Docker Desktop (moteur Linux x86_64 29.10.1, 16 vCPU et environ 7,6 Gio de RAM), PostgreSQL 16, Redis 7 et Mailpit. Build de production en Docker avec Node.js 22, Next.js 16.5.0 et React 19.3.1. Actions hôte avec Node.js 26.14.0 et npm 11.21.3. Branche `finalisation-sellflow`, commit de départ `a85fcf3`. Les données de démonstration de l’espace Batistar sont fictives. Le banc de charge utilisait un projet Docker Compose temporaire avec des volumes distincts.

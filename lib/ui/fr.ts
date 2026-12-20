@@ -21,7 +21,7 @@ export const fr = {
     login: "Se connecter", start: "Ouvrir mon espace", features: "Fonctionnalités", discover: "Découvrir les fonctionnalités",
     photo: "Un commerçant prépare un colis dans son atelier.",
     featureTitle: "Un espace pour chaque étape de la commande",
-    confirm: "Confirmation et relance", confirmText: "Retrouvez les commandes à traiter et envoyez les demandes de confirmation par SMS ou e-mail.",
+    confirm: "Confirmation et relance", confirmText: "Retrouvez les commandes à traiter et envoyez les demandes de confirmation par e-mail.",
     ship: "Préparation et suivi", shipText: "Regroupez les colis à expédier et suivez leur progression jusqu’à la livraison ou au retour.",
     reconcile: "Encaissements et pilotage", reconcileText: "Suivez les montants encaissés, les reversements et la performance de vos boutiques.",
   },

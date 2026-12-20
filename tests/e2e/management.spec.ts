@@ -31,6 +31,7 @@ test("merchant manages stores, transporters, channel templates and team access",
   const confirm = () => page.getByRole("dialog").getByRole("button", { name: "Confirmer", exact: true }).click();
   try {
     await page.goto(origin + `/espace/${fixture.companyId}`);
+    await page.getByRole("button", { name: "Ouvrir le menu" }).click();
     await page.getByRole("link", { name: "Gérer l’entreprise" }).click();
     await expect(page.getByRole("heading", { name: "Entreprise et équipe" })).toBeVisible();
     await page.getByLabel("Nom de l’entreprise").fill("Entreprise renommée");

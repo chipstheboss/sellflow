@@ -91,6 +91,17 @@ for (const width of [360, 768, 1440]) {
         await page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", { name: "Commandes", exact: true }).click();
       }
       await expect(page.getByRole("heading", { name: "Commandes COD" })).toBeVisible();
+      const filters = page.locator(".order-filters-toggle");
+      if (width === 360) {
+        await expect(filters).toHaveAttribute("aria-expanded", "false");
+        await filters.click();
+        await expect(page.locator(".order-filter-fields")).toBeVisible();
+        await filters.click();
+        await expect(page.locator(".order-filter-fields")).toBeHidden();
+      } else {
+        await expect(filters).toBeHidden();
+        await expect(page.locator(".order-filter-fields")).toBeVisible();
+      }
       const search = page.getByRole("searchbox", { name: "Rechercher des commandes" });
       await search.fill("TEST-AFFECTEE");
       await search.press("Enter");

@@ -57,7 +57,7 @@ export default async function Page(
         <label>Du <input type="date" name="from" defaultValue={filters.from} /></label>
         <label>Au <input type="date" name="to" defaultValue={filters.to} /></label>
       </div>
-      <div className="management-actions"><button className="primary-button">Filtrer</button><Link href={path}>Réinitialiser</Link></div>
+      <div className="management-actions"><button className="primary-button">Filtrer</button><a href={path}>Réinitialiser</a></div>
     </form>
     {error && <p className="management-error" role="alert">{error}</p>}
     {journal && <section className="management-section">
