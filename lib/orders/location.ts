@@ -1,4 +1,5 @@
 export const liveLocationLifetime = 90_000;
+export const lastKnownLifetime = 15 * 60_000;
 export const driverLocationInterval = 10_000;
 
 export const clearedDriverLocation = {
@@ -9,4 +10,4 @@ export const clearedDriverLocation = {
   driverLocationAt: null,
 };
 
-export type LiveLocation = { latitude: number; longitude: number; observedAt: string };
+export type LiveLocation = { latitude: number; longitude: number; observedAt: string; stale: boolean };

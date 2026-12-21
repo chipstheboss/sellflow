@@ -4,13 +4,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { driverLocationInterval } from "@/lib/orders/location";
 import { submitJson } from "@/lib/client/json";
 
-type Sharing = { sessionId?: string; timer?: ReturnType<typeof setTimeout> };
+type Sharing = { stopped?: boolean; sessionId?: string; timer?: ReturnType<typeof setTimeout> };
+
+class TemporaryGpsError extends Error {}
 
 function currentPosition() {
   return new Promise<GeolocationPosition>((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(resolve, (error) => {
-      reject(new Error(error.code === 1 ? "Autorisez la localisation dans votre navigateur pour partager votre position."
-        : "Le navigateur n’a pas trouvé de position. Réessayez depuis ce colis."));
+      reject(error.code === 1 ? new Error("Autorisez la localisation dans votre navigateur pour partager votre position.")
+        : new TemporaryGpsError("Recherche du signal GPS…"));
     }, { enableHighAccuracy: true, maximumAge: 5_000, timeout: 12_000 });
   });
 }
@@ -26,12 +28,14 @@ export function DriverLocationSharing({ api }: { api: string }) {
   const storageKey = "sellflow-location:" + api;
   const share = useRef<Sharing | null>(null);
   const [state, setState] = useState<"idle" | "starting" | "sharing">("idle");
+  const [lastSent, setLastSent] = useState("");
   const [error, setError] = useState("");
 
   const stop = useCallback(() => {
     const current = share.current;
     share.current = null;
     clearTimeout(current?.timer);
+    if (current) current.stopped = true;
     return current?.sessionId ? stopLocation(api, current.sessionId) : Promise.resolve();
   }, [api]);
 
@@ -45,6 +49,7 @@ export function DriverLocationSharing({ api }: { api: string }) {
     setState("starting");
     setError("");
 
+    let retries = 0;
     async function send() {
       try {
         const { coords } = await currentPosition();
@@ -53,15 +58,23 @@ export function DriverLocationSharing({ api }: { api: string }) {
           sessionId: current.sessionId, latitude: coords.latitude, longitude: coords.longitude,
         }, current.sessionId ? "PATCH" : "POST");
         if (share.current !== current) {
-          void stopLocation(api, response.sessionId).catch(() => {});
+          if (current.stopped) void stopLocation(api, response.sessionId).catch(() => {});
           return;
         }
+        retries = 0;
+        setError("");
         current.sessionId = response.sessionId;
         try { sessionStorage.setItem(storageKey, "sharing"); } catch { /* Storage can be unavailable. */ }
+        setLastSent(new Date().toLocaleTimeString("fr-MA", { timeZone: "Africa/Casablanca" }));
         setState("sharing");
         current.timer = setTimeout(send, driverLocationInterval);
       } catch (failure) {
         if (share.current !== current) return;
+        if ((failure instanceof TemporaryGpsError || failure instanceof TypeError) && ++retries <= 6) {
+          setError("GPS ou réseau indisponible. Nouvelle tentative dans 10 secondes.");
+          current.timer = setTimeout(send, driverLocationInterval);
+          return;
+        }
         try { sessionStorage.removeItem(storageKey); } catch { /* Storage can be unavailable. */ }
         void stop().catch(() => {});
         setState("idle");
@@ -73,7 +86,10 @@ export function DriverLocationSharing({ api }: { api: string }) {
   }, [api, stop, storageKey]);
 
   useEffect(() => {
-    const leave = () => { void stop().catch(() => {}); };
+    const leave = () => {
+      clearTimeout(share.current?.timer);
+      share.current = null;
+    };
     const restore = (event: PageTransitionEvent) => {
       if (event.persisted) {
         try { sessionStorage.removeItem(storageKey); } catch { /* Storage can be unavailable. */ }
@@ -100,8 +116,8 @@ export function DriverLocationSharing({ api }: { api: string }) {
 
   return <div className="management-box account-form management-form">
     <strong>Position pendant la livraison</strong>
-    <p>Le vendeur voit votre position. Le client voit une position approximative de son colis.</p>
-    {state === "sharing" && <p role="status" className="management-success">Position partagée. Gardez cette page ouverte.</p>}
+    <p>Le vendeur voit votre position. Le client voit une position approximative de son colis. En cas d’interruption, le dernier point reste visible 15 min au maximum. Arrêtez le partage pour le retirer.</p>
+    {state === "sharing" && !error && <p role="status" className="management-success">Position partagée. Gardez cette page ouverte. Dernier envoi à {lastSent}.</p>}
     {error && <p role="alert" className="management-error">{error}</p>}
     {state === "idle" ? <button className="secondary-button" type="button" onClick={start}>Partager ma position</button>
       : <button className="secondary-button" type="button" onClick={() => {

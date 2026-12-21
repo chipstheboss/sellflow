@@ -45,7 +45,7 @@ test("merchant manages stores, transporters, channel templates and team access",
     await page.getByLabel("Téléphone").fill("+212 600 000 012");
     await page.getByLabel("E-mail de contact").fill("contact@boutique.example.test");
     await page.getByLabel("Nom d’expéditeur").fill("Boutique Centre");
-    await page.getByLabel("SMS", { exact: true }).check();
+    await expect(page.getByLabel("E-mail", { exact: true })).toBeChecked();
     await page.getByLabel("Téléverser une image").setInputFiles({
       name: "logo.png", mimeType: "image/png",
       buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAIAAADZF8uwAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAFUlEQVQYlWNQLYsliBhGFTEMwiAAAOJEi4Gn+P81AAAAAElFTkSuQmCC", "base64"),
@@ -56,7 +56,7 @@ test("merchant manages stores, transporters, channel templates and team access",
     const shop = new URL(page.url()).pathname.split("/").at(-1);
     const shopApi = `${endpoint}/stores/${shop}`;
     const profile = await (await request.get(shopApi, { headers: as("merchant") })).json();
-    expect(profile.confirmationChannels.sort()).toEqual(["EMAIL", "SMS"]);
+    expect(profile.confirmationChannels.sort()).toEqual(["EMAIL"]);
     expect(profile.logoUrl).toMatch(/^data:image\/png;base64,/);
     expect(profile.contactPhone).toBe("+212600000012");
 
@@ -109,15 +109,15 @@ test("merchant manages stores, transporters, channel templates and team access",
     })).status()).toBe(404);
 
     const templates = page.getByRole("region", { name: "Modèles de messages" });
-    const sms = templates.locator(".management-template-group").filter({ has: page.getByRole("heading", { name: "SMS", exact: true }) });
-    await sms.getByText("Demande de confirmation · Par défaut").click();
-    const message = sms.getByRole("textbox", { name: "Message", exact: true });
+    const emailTemplate = templates.locator(".management-template-group").filter({ has: page.getByRole("heading", { name: "E-mail", exact: true }) });
+    await emailTemplate.getByText("Demande de confirmation · Par défaut").click();
+    const message = emailTemplate.getByRole("textbox", { name: "Message", exact: true });
     await message.fill("Bonjour {{variableInconnue}}.");
-    await sms.getByRole("button", { name: "Enregistrer le modèle" }).click();
-    await expect(sms.getByRole("alert")).toContainText("Variable inconnue");
+    await emailTemplate.getByRole("button", { name: "Enregistrer le modèle" }).click();
+    await expect(emailTemplate.getByRole("alert")).toContainText("Variable inconnue");
     await message.fill("Bonjour {{customerName}} : {{confirmationLink}}");
-    await sms.getByRole("button", { name: "Enregistrer le modèle" }).click();
-    await expect(sms.getByText("Modèle enregistré.")).toBeVisible();
+    await emailTemplate.getByRole("button", { name: "Enregistrer le modèle" }).click();
+    await expect(emailTemplate.getByText("Modèle enregistré.")).toBeVisible();
 
     await page.getByRole("link", { name: "Retour à la gestion de l’entreprise" }).click();
     await expect(page.getByText("Boutique du Centre", { exact: true })).toBeVisible();

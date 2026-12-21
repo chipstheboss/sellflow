@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { DeliveryStatus, Prisma } from "@prisma/client";
 import { AccessError, tenantAccess, type Actor } from "@/lib/auth/access";
-import { clearedDriverLocation, liveLocationLifetime, type LiveLocation } from "@/lib/orders/location";
+import { clearedDriverLocation, lastKnownLifetime, liveLocationLifetime, type LiveLocation } from "@/lib/orders/location";
 import { lockActiveDriver } from "./driver-deliveries";
 import { lockOrder } from "./orders";
 
@@ -16,10 +16,11 @@ export function visibleDeliveryLocation(status: DeliveryStatus, shipment: Locati
   if (status !== "IN_TRANSIT" || !shipment) return null;
   const { driver, driverLatitude: latitude, driverLongitude: longitude, driverLocationAt: observedAt, driverLocationMembershipVersion } = shipment;
   if (!driver?.active || driver.role !== "DRIVER" || driver.updatedAt.getTime() !== driverLocationMembershipVersion?.getTime()
-    || latitude === null || longitude === null || !observedAt || Date.now() - observedAt.getTime() >= liveLocationLifetime) return null;
+    || latitude === null || longitude === null || !observedAt || Date.now() - observedAt.getTime() >= lastKnownLifetime) return null;
   return {
     latitude: approximate ? Number(latitude.toFixed(3)) : latitude,
     longitude: approximate ? Number(longitude.toFixed(3)) : longitude,
+    stale: Date.now() - observedAt.getTime() >= liveLocationLifetime,
     observedAt: observedAt.toISOString(),
   };
 }
@@ -67,7 +68,7 @@ export function publishDriverLocation(actor: Actor, companyId: string, orderId: 
     if (action === "update") {
       const elapsed = now.getTime() - (shipment.driverLocationAt?.getTime() ?? 0);
       if (!currentSession || shipment.driverLocationMembershipVersion?.getTime() !== driver.updatedAt.getTime()
-        || elapsed >= liveLocationLifetime) throw new AccessError(409, "Partage terminé. Relancez-le depuis ce colis.");
+        || elapsed >= lastKnownLifetime) throw new AccessError(409, "Partage terminé. Relancez-le depuis ce colis.");
       if (elapsed < 2_000) return { sessionId };
     }
 

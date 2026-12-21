@@ -22,12 +22,12 @@ test("store automations send, remind, assign, close, notify and thank once", asy
   expect((await request.get(settings, { headers: auth("agent") })).status()).toBe(404);
   expect((await request.patch(`${root}/stores/${storeId}`, {
     headers: auth(), data: { name: "Automatisation", city: "Rabat", address: "15 rue Exemple",
-      contactEmail: "store@example.test", contactPhone: "+212600123000", confirmationChannels: ["SMS", "EMAIL"] },
+      contactEmail: "store@example.test", contactPhone: "+212600123000", confirmationChannels: ["EMAIL"] },
   })).ok()).toBe(true);
 
   function configs(delay: number) {
     return Object.fromEntries(rules.map((rule) => [rule.key, {
-      active: true, delayMinutes: ["reminder", "assignment"].includes(rule.key) ? delay : 0, channel: rule.message ? "SMS" : null,
+      active: true, delayMinutes: ["reminder", "assignment"].includes(rule.key) ? delay : 0, channel: rule.message ? "EMAIL" : null,
     }]));
   }
   async function configure(delay: number) {
@@ -35,7 +35,7 @@ test("store automations send, remind, assign, close, notify and thank once", asy
   }
   async function create(reference: string) {
     const response = await request.post(orders, {
-      headers: auth(), data: { storeId, name: "Client Automatisation", phone: "+212600123400", city: "Rabat",
+      headers: auth(), data: { storeId, name: "Client Automatisation", email: `client@${run}.example.test`, phone: "+212600123400", city: "Rabat",
         address: "12 rue Exemple", codAmount: "18.00", externalReference: reference,
         items: [{ label: "Article de test", quantity: 1, unitPrice: "18.00" }] },
     });

@@ -109,7 +109,7 @@ export function ShippingPanel({ panel, api, management }: { panel: Panel; api: s
           </form>
         ) : <p>Invitez un livreur dans <Link href={`${management.split("/boutiques/")[0]}/gestion`}>Gérer l’entreprise</Link>.</p>)}
       </div>}
-      {panel.drivers && panel.driverMembershipId && !finalDelivery(panel.status) && <MerchantDeliveryTracking api={`${api}/location`} />}
+      {panel.drivers && panel.driverMembershipId && !finalDelivery(panel.status) && <MerchantDeliveryTracking key={api} status={panel.status} api={`${api}/location`} />}
       {targets.length > 0 && statusForm(targets)}
       {finalDelivery(panel.status) && (panel.collected ? <p>La collecte COD enregistrée verrouille le statut de livraison.</p>
         : <details className="management-box"><summary>Corriger exceptionnellement le statut final</summary>

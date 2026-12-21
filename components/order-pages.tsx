@@ -1,3 +1,4 @@
+import { PrintSlip } from "./print-slip";
 import { BackLink, OrderReference } from "@/components/ui/page-links";
 import Link from "next/link";
 import type { MembershipRole } from "@prisma/client";
@@ -149,6 +150,20 @@ export async function OrderDetailPage({ companyId, orderId, role, created }: {
       </ul>}
       {order.internalNote && <p>Note interne · {order.internalNote}</p>}
     </section>
+    {role === "MERCHANT" && shipping?.shipment && <PrintSlip>
+      <header><b>SellFlow · {order.store.name}</b><h1>Bon de livraison</h1>
+        <p>{order.reference}</p></header>
+      <p>Expédition du {shipping.shipment.date.split("-").reverse().join("/")} · {shipping.shipment.carrier}</p>
+      <p>Suivi <strong>{shipping.shipment.number}</strong> · {deliveryLabels[order.deliveryStatus]}</p>
+      <h2>Destinataire</h2>
+      <p>{contact.name} · {contact.phone}</p><p>{order.shippingAddress}, {order.shippingCity}</p>
+      <table><thead><tr><th>Article</th><th>Quantité</th><th>Prix unitaire</th></tr></thead>
+        <tbody>{order.items.map(item => <tr key={item.id}><td>{item.label}</td><td>{item.quantity}</td>
+          <td>{item.unitPrice.toFixed(2)} MAD</td></tr>)}</tbody></table>
+      <footer><h2>Montant de la commande · {order.codAmount.toFixed(2)} MAD</h2>
+        <p>Paiement à la livraison</p>
+        <div><span>Signature du livreur</span><span>Signature du destinataire</span></div></footer>
+    </PrintSlip>}
     {shipping && <ShippingPanel panel={shipping} api={`${api}/${order.id}/shipment`} management={`${rolePath(companyId, role)}/boutiques/${order.store.id}`} />}
     {options && <>
       <section className="management-section" aria-label="Journal des confirmations">

@@ -8,7 +8,7 @@ const mapTile = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0l
 test("storefront order goes from email confirmation through courier tracking to COD settlement", async ({ browser, request, baseURL }) => {
   test.skip(!fixture || !baseURL, "Requires disposable GPS fixtures.");
   if (!fixture || !baseURL) return;
-  test.setTimeout(90000);
+  test.setTimeout(210000);
   const origin = new URL(baseURL).origin;
   const name = "next-auth.session-token";
   const auth = (role: string) => ({ Origin: origin, Cookie: `${name}=${fixture.sessions[role]}` });
@@ -82,9 +82,13 @@ test("storefront order goes from email confirmation through courier tracking to 
   });
   expect((await assign(driverId)).status()).toBe(200);
   expect((await request.post(locationApi, { headers: driver, data: rawLocation })).status()).toBe(409);
+  const merchantPage = await (await contextFor("merchant")).newPage();
+  await merchantPage.goto(`/espace/${fixture.companyId}/commandes/${orderId}`);
+  await expect(merchantPage.getByText("Livraison · Expédiée")).toBeVisible();
   expect((await request.patch(shipment + "/driver", {
     headers: driver, data: { status: "IN_TRANSIT", expectedStatus: "SHIPPED" },
   })).status()).toBe(200);
+  await expect(merchantPage.getByText("Livraison · En transit")).toBeVisible({ timeout: 12000 });
   expect((await request.post(locationApi, { headers: driver, data: { latitude: 91, longitude: 10 } })).status()).toBe(400);
   expect((await request.get("/api" + tracking)).status()).toBe(401);
   expect((await request.get("/api" + tracking, { headers: auth("other") })).status()).toBe(404);
@@ -120,10 +124,9 @@ test("storefront order goes from email confirmation through courier tracking to 
   await expect(driverPage.getByText(/Position partagée/)).toBeVisible();
   expect(await sellerLocation()).toMatchObject(rawLocation);
 
-  const merchantPage = await (await contextFor("merchant")).newPage();
-  await merchantPage.goto(`/espace/${fixture.companyId}/commandes/${orderId}`);
   const merchantMap = merchantPage.getByRole("region", { name: "Carte de la position du livreur" });
   await expect(merchantMap.locator(".leaflet-interactive")).toBeVisible();
+  await expect(merchantPage.getByText("Partage actif", { exact: true })).toBeVisible();
   const customerPage = await (await contextFor("new")).newPage();
   await customerPage.goto("/mes-commandes");
   await expect(customerPage.getByText(reference, { exact: true })).toBeVisible();
@@ -134,9 +137,21 @@ test("storefront order goes from email confirmation through courier tracking to 
 
   await driverContext.setGeolocation(nextLocation);
   await expect.poll(sellerLocation, { timeout: 16000 }).toMatchObject(nextLocation);
+  await driverPage.goto("about:blank");
+  await expect.poll(sellerLocation, { timeout: 110000, intervals: [3000] }).toMatchObject({ ...nextLocation, stale: true });
+  await expect(customerPage.getByText(/Dernière position connue/)).toBeVisible({ timeout: 12000 });
+  await expect(merchantPage.getByText(/Dernière position connue/)).toBeVisible({ timeout: 12000 });
+  await merchantPage.reload();
+  await expect(merchantMap.locator(".leaflet-interactive")).toBeVisible();
+  expect(await sellerLocation()).toMatchObject(nextLocation);
+  await driverPage.goto(`/livreur/${fixture.companyId}`);
+  await start.click();
+  await expect(driverPage.getByText(/Position partagée/)).toBeVisible();
   await stop.click();
   await expect.poll(sellerLocation).toBeNull();
   expect((await clientSnapshot()).location).toBeNull();
+  await expect(customerMap.locator(".leaflet-interactive")).toHaveCount(0, { timeout: 12000 });
+  await expect(customerMap).toBeVisible();
 
   await start.click();
   await expect(driverPage.getByText(/Position partagée/)).toBeVisible();
@@ -153,7 +168,8 @@ test("storefront order goes from email confirmation through courier tracking to 
   await expect(driverPage.getByText("Livrée", { exact: true })).toBeVisible();
   expect(await sellerLocation()).toBeNull();
   expect(await clientSnapshot()).toMatchObject({ status: "DELIVERED", location: null });
-  await expect(customerMap).toHaveCount(0);
+  await expect(customerMap).toHaveCount(0, { timeout: 12000 });
+  await expect(merchantPage.getByText("Livraison · Livrée")).toBeVisible({ timeout: 12000 });
 
   const finance = company + "/finance/" + orderId;
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Africa/Casablanca", dateStyle: "short" }).format(new Date());

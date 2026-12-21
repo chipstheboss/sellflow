@@ -47,15 +47,15 @@ test("merchants manage private notifications and safe resends; only admins suspe
 
   const badLog = await request.get(`${journal}?channel=FAX`, { headers: role() });
   expect(badLog.status()).toBe(400);
-  const masked = await request.get(`${journal}?status=UNCERTAIN&channel=SMS&store=${storeId}`, { headers: role() });
+  const masked = await request.get(`${journal}?status=UNCERTAIN&channel=EMAIL&store=${storeId}`, { headers: role() });
   const maskedText = await masked.text();
-  expect(maskedText).not.toMatch(/212600000091|confidential@example|private\.example|SECRET/);
+  expect(maskedText).not.toMatch(/private@example|212600000091|confidential@example|private\.example|SECRET/);
   expect(JSON.parse(maskedText).messages[0]).toMatchObject({ id: original, recipientMasked: "Masqué", errorCode: "UNCLASSIFIED" });
   expect((await sendAgain(original)).status()).toBe(409);
 
   const shop = await request.patch(`${api}/stores/${storeId}`, { headers: role(), data: {
     name: "Boutique fictive", city: "Rabat", address: "Adresse de test", contactPhone: "+212600000090",
-    contactEmail: "store@example.test", confirmationChannels: ["SMS", "EMAIL"],
+    contactEmail: "store@example.test", confirmationChannels: ["EMAIL"],
   } });
   expect(shop.ok()).toBe(true);
   const seeded = await Promise.all([sendAgain(original, true), sendAgain(original, true)]);
@@ -74,7 +74,7 @@ test("merchants manage private notifications and safe resends; only admins suspe
   const purchase = await created.json() as { id: string; reference: string };
   expect((await request.post(`${api}/orders/${purchase.id}/confirmation`, { headers: role(), data: {} })).ok()).toBe(true);
   await expect.poll(async () => (await statuses(purchase.id)).map((message) => `${message.channel}:${message.status}`).sort())
-    .toEqual(["EMAIL:FAILED", "SMS:SENT"]);
+    .toEqual(["EMAIL:FAILED"]);
   await expect.poll(async () => (await readCenter()).unread).toBe(1);
   const notification = (await readCenter()).items[0];
   expect(notification).toMatchObject({ type: "MESSAGE_FAILED", order: { id: purchase.id }, readAt: null });
@@ -84,7 +84,9 @@ test("merchants manage private notifications and safe resends; only admins suspe
   expect((await request.patch(center, { headers: role("invitee"), data: { id: notification.id } })).status()).toBe(404);
 
   const failed = (await statuses(purchase.id)).find((message) => message.status === "FAILED")!;
-  expect((await sendAgain(failed.id)).status()).toBe(409);
+  const missingEmail = await sendAgain(failed.id, true);
+  expect(missingEmail.status()).toBe(409);
+  expect(await missingEmail.text()).toContain("Corrigez l’adresse");
   expect((await request.patch(`${api}/orders/${purchase.id}`, {
     headers: role(), data: { ...body, email: "journal-client@example.test" },
   })).ok()).toBe(true);

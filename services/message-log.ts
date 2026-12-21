@@ -74,6 +74,14 @@ export function scheduleResend(actor: Actor, companyId: string, messageId: strin
     if (!["FAILED", "UNCERTAIN"].includes(source.status) || !eligibleMessage(source.kind, order.confirmationStatus, order.deliveryStatus)) {
       throw new AccessError(409, "Ce message ne peut plus être renvoyé.");
     }
+    if (source.channel === "EMAIL") {
+      const customer = await tx.customer.findFirst({
+        where: { companyId, id: order.customerId }, select: { email: true },
+      });
+      if (!customer?.email || !/^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(customer.email)) {
+        throw new AccessError(409, "Corrigez l’adresse e-mail du client dans la commande avant de renvoyer le message.");
+      }
+    }
     const transportRetry: Prisma.BackgroundJobWhereInput = {
       status: { in: ["PENDING", "PUBLISHED"] }, lastErrorCode: "RETRYABLE_TRANSPORT",
     };

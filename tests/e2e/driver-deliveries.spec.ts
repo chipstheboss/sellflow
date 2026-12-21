@@ -97,7 +97,29 @@ test("merchant assigns a parcel and only its active driver can update delivery",
   await merchant.getByRole("combobox", { name: "Livreur", exact: true }).selectOption(driverId);
   await merchant.getByRole("button", { name: "Enregistrer l’affectation du livreur" }).click();
   await expect(merchant.getByRole("status").filter({ hasText: "Livreur affecté." })).toBeVisible();
+  await first.getByRole("button", { name: "Actualiser les livraisons" }).click();
+  await expect(first.getByText("Un colis vous a été affecté")).toBeVisible();
+  await first.getByRole("button", { name: "Vu", exact: true }).click();
   await first.reload();
+  await expect(first.getByText("Un colis vous a été affecté")).toHaveCount(0);
+  await expect(first.getByRole("button", { name: /Imprimer le bon/ })).toHaveCount(0);
+  await merchant.evaluate(() => {
+    window.print = () => {
+      const slip = document.querySelector(".delivery-slip");
+      document.body.dataset.slip = slip?.textContent ?? "";
+    };
+  });
+  await merchant.emulateMedia({ media: "print" });
+  await merchant.getByRole("button", { name: /Imprimer le bon/ }).click();
+  await expect(merchant.locator("body")).toHaveAttribute("data-slip", /LIVREUR-001.*10 rue de Recette/);
+  await expect(merchant.locator(".delivery-slip")).toBeVisible();
+  await expect(merchant.locator(".delivery-slip")).toContainText("249.00 MAD");
+  await expect(merchant.locator(".delivery-slip")).not.toContainText("LIVREUR-002");
+  const pdf = await merchant.pdf({ format: "A4" });
+  expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+  await merchant.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await merchant.emulateMedia({ media: "screen" });
+  await expect(merchant.locator(".delivery-slip")).toHaveCount(0);
   await expect(first.getByText("Suivi LIVREUR-001")).toBeVisible();
   await expect(first.getByText("Suivi LIVREUR-002")).toHaveCount(0);
   await expect(first.getByText("10 rue de Recette, Rabat")).toBeVisible();

@@ -4,7 +4,9 @@ import { expect, test } from "@playwright/test";
 const encoded = process.env.SELLFLOW_CONFIRMATION_TEST_FIXTURES;
 const fixture = encoded ? JSON.parse(encoded) as { run: string; companyId: string; sessions: Record<string, string> } : null;
 
-test("Mailpit and simulated SMS deliver private two-step confirmation links", async ({ browser, request, baseURL }) => {
+const withSms = process.env.SELLFLOW_V2_MODE === "simulated";
+
+test("email delivers private two-step confirmation links with optional simulated SMS", async ({ browser, request, baseURL }) => {
   test.skip(!fixture || !baseURL, "Requires disposable confirmation fixtures.");
   if (!fixture || !baseURL) return;
   test.setTimeout(60000);
@@ -23,7 +25,7 @@ test("Mailpit and simulated SMS deliver private two-step confirmation links", as
     headers: auth("merchant"),
     data: {
       name: "Boutique recette confirmation", city: "Rabat", address: "Adresse boutique",
-      contactEmail: "contact@example.test", contactPhone: "+212600123000", confirmationChannels: ["EMAIL", "SMS"],
+      contactEmail: "contact@example.test", contactPhone: "+212600123000", confirmationChannels: withSms ? ["EMAIL", "SMS"] : ["EMAIL"],
       senderName: "Boutique Test",
     },
   });
@@ -53,21 +55,24 @@ test("Mailpit and simulated SMS deliver private two-step confirmation links", as
       return snapshot.job?.status;
     }, { timeout: 15000 }).toBe("COMPLETED");
     const messages = snapshot!.messages;
-    expect(messages.map((item) => item.status)).toEqual(["SENT", "SENT"]);
+    expect(messages.map((item) => item.status)).toEqual(withSms ? ["SENT", "SENT"] : ["SENT"]);
     const serialized = JSON.stringify(snapshot);
     expect(serialized).not.toContain(order.email);
     expect(serialized).not.toContain("+212600123456");
     expect(serialized).not.toContain("/confirmation#");
 
-    const smsMessage = messages.find((item) => item.channel === "SMS")!;
-    const smsApi = `${order.confirmation}/sms/${smsMessage.id}`;
-    expect((await request.get(smsApi, { headers: auth("other") })).status()).toBe(404);
-    expect((await request.get(smsApi, { headers: auth("agent") })).status()).toBe(404);
-    const sms = await request.get(smsApi, { headers: auth("merchant") });
-    expect(sms.status()).toBe(200);
-    const text = (await sms.json()).text as string;
-    const smsToken = tokenIn(text);
-    expect(smsToken).toBeTruthy();
+    let smsToken: string | undefined;
+    if (withSms) {
+      const smsMessage = messages.find((item) => item.channel === "SMS")!;
+      const smsApi = `${order.confirmation}/sms/${smsMessage.id}`;
+      expect((await request.get(smsApi, { headers: auth("other") })).status()).toBe(404);
+      expect((await request.get(smsApi, { headers: auth("agent") })).status()).toBe(404);
+      const sms = await request.get(smsApi, { headers: auth("merchant") });
+      expect(sms.status()).toBe(200);
+      const text = (await sms.json()).text as string;
+      smsToken = tokenIn(text) ?? undefined;
+      expect(smsToken).toBeTruthy();
+    }
     const query = await request.get(`${mailbox}/api/v1/search?query=${encodeURIComponent("to:" + order.email)}`);
     const { messages: received } = await query.json() as { messages: { ID: string }[] };
     expect(received).toHaveLength(1);
@@ -75,7 +80,7 @@ test("Mailpit and simulated SMS deliver private two-step confirmation links", as
     const emailToken = tokenIn((await mail.json()).Text);
     expect(emailToken).toBeTruthy();
     expect(emailToken).not.toBe(smsToken);
-    return { sms: smsToken!, email: emailToken! };
+    return { alternate: smsToken ?? emailToken!, email: emailToken! };
   }
 
   async function orderState(order: Awaited<ReturnType<typeof createOrder>>) {
@@ -97,14 +102,16 @@ test("Mailpit and simulated SMS deliver private two-step confirmation links", as
   expect((await request.post(second.confirmation, { headers: auth("merchant"), data: {} })).ok()).toBe(true);
   const firstLinks = await links(first);
   const secondLinks = await links(second);
-  await merchantPage.getByRole("button", { name: "Voir le SMS simulé" }).click();
-  await expect(merchantPage.getByText(new RegExp(firstLinks.sms))).toBeVisible();
+  if (withSms) {
+    await merchantPage.getByRole("button", { name: "Voir le SMS simulé" }).click();
+    await expect(merchantPage.getByText(new RegExp(firstLinks.alternate))).toBeVisible();
+  }
   await merchantSession.close();
   expect((await request.get("/confirmation")).ok()).toBe(true);
   expect((await request.get(publicApi)).status()).toBe(405);
   expect((await orderState(first)).confirmationStatus).toBe("PENDING");
   expect((await client(firstLinks.email, "commit", { decision: "CONFIRMED" })).status()).toBe(400);
-  const opposingProof = await (await client(firstLinks.sms, "choose", { decision: "CANCELLED" })).json();
+  const opposingProof = await (await client(firstLinks.alternate, "choose", { decision: "CANCELLED" })).json();
   expect((await request.post(publicApi, {
     headers: { Origin: "https://external.example.test" }, data: { token: firstLinks.email, action: "preview" },
   })).status()).toBe(403);
@@ -127,11 +134,11 @@ test("Mailpit and simulated SMS deliver private two-step confirmation links", as
     await page.reload();
     await expect(page.getByRole("heading", { name: "Commande confirmée" })).toBeVisible();
     await expect(page.getByText(first.reference)).toHaveCount(0);
-    expect(await (await client(firstLinks.sms, "preview")).json()).toEqual({ kind: "result", decision: "CONFIRMED" });
-    expect(await (await client(firstLinks.sms, "commit", { decision: "CANCELLED", proof: opposingProof.proof })).json())
+    expect(await (await client(firstLinks.alternate, "preview")).json()).toEqual({ kind: "result", decision: "CONFIRMED" });
+    expect(await (await client(firstLinks.alternate, "commit", { decision: "CANCELLED", proof: opposingProof.proof })).json())
       .toEqual({ kind: "result", decision: "CONFIRMED" });
 
-    await page.goto(origin + "/confirmation#" + secondLinks.sms);
+    await page.goto(origin + "/confirmation#" + secondLinks.alternate);
     await expect(page.getByRole("heading", { name: "Vérifiez votre commande" })).toBeVisible();
     await page.getByRole("button", { name: "Annuler", exact: true }).click();
     expect((await orderState(second)).confirmationStatus).toBe("PENDING");
